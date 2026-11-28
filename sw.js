@@ -2,7 +2,7 @@
 // Pages and files open instantly from the cache, and a fresh copy is fetched in the background
 // for the next launch (stale-while-revalidate). With nothing cached yet, the network is used.
 // A new version of the site bumps CACHE: the new worker takes over and the page reloads once.
-const CACHE = "ingush-v33";
+const CACHE = "ingush-v34";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", (e) => e.waitUntil(
   caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "no-store" })))).then(() => self.skipWaiting())
