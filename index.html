@@ -1506,6 +1506,8 @@ async function repairLater(my, text, src, tgt, note, noteKind, fixT) {
     if (my !== reqId) return; // уже переводят другой текст
     if (r.improved && r.translation) {
       lastResult = fixT(String(r.translation).trim());
+      // перевод сменился: прежняя отметка «✓ Верно» относилась к старому тексту
+      const okBtn = $("ok-btn"); okBtn.disabled = false; okBtn.classList.remove("done"); okBtn.textContent = "✓ Верно";
       markInto(els.output, lastResult, r.unknown);
       if (Array.isArray(r.variants) && r.variants.length) renderVariants(r.variants, fixT);
       setStatus("Перевод уточнён: заменены слова, которых нет в ингушских текстах." + (r.unknown && r.unknown.length ? " Подчёркнутые слова проверьте у носителя языка." : ""));
@@ -1636,15 +1638,20 @@ $("fix-save").addEventListener("click", async () => {
 
 /* ---------- по предложениям: ✓ верно / ✎ поправить ---------- */
 // Текст из нескольких предложений: под переводом — каждое предложение отдельно, со своими кнопками.
-// «✓» отправляет отметку «верно» (её видят на проверке), «✎» — исправление только этого предложения.
+// «✓» отправляет отметку «верно» (сохраняется на сервере в «confirms»; показать на /review — следующий шаг), «✎» — исправление только этого предложения.
 function splitSentences(text) {
-  return String(text).split(/\n+|(?<=[.!?…])\s+(?=\S)/).map((x) => x.trim()).filter((x) => /[A-Za-zА-Яа-яЁёӀӏ]/.test(x));
+  // без lookbehind «(?<=…)»: старый Safari (iOS < 16.4) не разбирает его, и падает весь скрипт страницы
+  return String(text).replace(/([.!?…])\s+(?=\S)/g, "$1\n").split(/\n+/).map((x) => x.trim()).filter((x) => /[A-Za-zА-Яа-яЁёӀӏ]/.test(x));
 }
+// отметки уходят по одной: сервер читает и перезаписывает весь список, одновременные запросы теряли бы друг друга
+let confirmQ = Promise.resolve();
 async function confirmOk(btn, input, translation, pair) {
   if (btn.classList.contains("done") || !input || !translation || !pair) return;
   btn.disabled = true;
   try {
-    await api({ action: "confirm", text: input, translation, source: pair.src, target: pair.tgt });
+    const send = confirmQ.catch(() => {}).then(() => api({ action: "confirm", text: input, translation, source: pair.src, target: pair.tgt }));
+    confirmQ = send;
+    await send;
     btn.classList.add("done"); btn.setAttribute("aria-label", "Отмечено: верно");
     if (btn.id === "ok-btn") btn.textContent = "✓ Спасибо!";
   } catch (e) {
@@ -1678,7 +1685,7 @@ async function renderSentences(my, text, src, tgt, useNoAi, fixT) {
     await Promise.all(rows.slice(k, k + 4).map(async (r) => {
       let out = "";
       try {
-        const d = await api({ text: r.sent, source: src, target: tgt, mode: isWord(r.sent) ? "word" : "text", noAi: useNoAi });
+        const d = await api({ text: r.sent, source: src, target: tgt, mode: isWord(r.sent) ? "word" : "text", noAi: true }); // без ИИ: по предложению — десятки запросов, ИИ на них не тратим
         out = fixT(String(d.translation || "").trim());
       } catch (e) { out = ""; }
       if (my !== reqId) return;
@@ -1722,7 +1729,8 @@ async function pieceDict(box, p) {
 /* ---------- субтитры .srt / .vtt ---------- */
 // Файл не уходит на сервер целиком: переводим текст каждой реплики, время и номера остаются как были.
 function parseSubs(raw) {
-  const blocks = String(raw).replace(/\r/g, "").split(/\n{2,}/);
+  // реплики разделяет пустая строка; в ней бывают пробелы — это тоже граница
+  const blocks = String(raw).replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n(?:[ \t]*\n)+/);
   return blocks.map((b) => {
     const lines = b.split("\n");
     const t = lines.findIndex((l) => l.includes("-->"));
@@ -1738,24 +1746,26 @@ $("subs-file").addEventListener("change", async (e) => {
   if (f.size > 2_000_000) { setStatus("Файл слишком большой (больше 2 МБ).", "error"); return; }
   const src = els.src.value, tgt = els.tgt.value;
   const fixT = (x) => (tgt === "inh" ? fixPalochka(x) : x);
-  const cues = parseSubs(await f.text());
+  let cues;
+  try { cues = parseSubs(await f.text()); } catch (err) { setStatus("Не получилось прочитать файл.", "error"); return; }
   const todo = cues.filter((c) => c.text.length);
   if (!todo.length) { setStatus("В файле не нашлось реплик с временем (строк со «-->»).", "error"); return; }
   busy = true; els.go.disabled = true;
-  let done = 0;
+  let done = 0, ok = 0;
   try {
     for (let k = 0; k < todo.length; k += 4) {
       await Promise.all(todo.slice(k, k + 4).map(async (c) => {
         const text = src === "inh" ? fixPalochka(c.text.join(" ")) : c.text.join(" ");
         try {
-          const d = await api({ text, source: src, target: tgt, mode: isWord(text) ? "word" : "text", noAi: AI_ON ? noAi.checked : true });
+          const d = await api({ text, source: src, target: tgt, mode: isWord(text) ? "word" : "text", noAi: true }); // без ИИ: реплик сотни
           const t = fixT(String(d.translation || "").trim());
-          if (t) c.text = [t];
+          if (t && !d.noAi) { c.text = [t]; ok++; }
         } catch (err) { /* реплика остаётся как была */ }
         done++;
       }));
       setStatus("Перевожу субтитры: " + done + " из " + todo.length + "…");
     }
+    if (!ok) { setStatus("Не удалось перевести ни одной реплики. Проверьте интернет или выключите «Без ИИ» и попробуйте ещё раз.", "error"); return; }
     const out = cues.map((c) => [...c.head, ...c.text].join("\n")).join("\n\n").trim() + "\n";
     const ext = /\.vtt$/i.test(f.name) ? ".vtt" : ".srt";
     const name = f.name.replace(/\.(srt|vtt)$/i, "") + "." + tgt + ext;
@@ -1763,7 +1773,8 @@ $("subs-file").addEventListener("change", async (e) => {
     a.href = URL.createObjectURL(new Blob([out], { type: ext === ".vtt" ? "text/vtt" : "application/x-subrip" }));
     a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    setStatus("Готово: «" + name + "» скачан. Перевод черновой, проверьте у носителя языка.", "good");
+    const left = todo.length - ok;
+    setStatus("Готово: «" + name + "» скачан." + (left ? " Не переведено реплик: " + left + " из " + todo.length + " (остались как в оригинале)." : "") + " Перевод черновой, проверьте у носителя языка.", left ? "error" : "good");
   } finally {
     busy = false; els.go.disabled = false;
   }

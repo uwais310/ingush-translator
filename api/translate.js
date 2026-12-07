@@ -1409,7 +1409,7 @@ async function handleRequest(req, res) {
   if (action === "confirm") {
     const store = phraseStore();
     if (!store) return res.status(501).json({ error: "Сохранение недоступно на этом хостинге." });
-    const translation = String(body.translation || "").trim();
+    const translation = String(fixT(body.translation || "") || "").trim();
     if (!input || !translation) return res.status(400).json({ error: "Пустой перевод" });
     try {
       const list = (await store.get("confirms", { type: "json" })) || [];
