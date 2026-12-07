@@ -147,6 +147,17 @@
   .pinfo.miss-info .pf { color: inherit; }
   .phint { padding: 0 16px 8px; font-size: 13px; color: var(--stone); }
   /* маленькая строка под переводом: «Неправильный перевод?» и «Исправить» */
+  .sents { margin: 0 12px 10px; display: grid; gap: 6px; }
+  .sents h2 { font-size: 13px; font-weight: 650; color: var(--stone); margin: 4px 0 0; }
+  .sent { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--snow); }
+  .sent .n { font-size: 12px; color: var(--stone); font-variant-numeric: tabular-nums; padding-top: 3px; }
+  .sent .st { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+  .sent .ss { grid-column: 2; font-size: 13px; color: var(--stone); overflow-wrap: anywhere; }
+  .sent .sa { display: flex; gap: 4px; grid-row: 1 / span 2; grid-column: 3; }
+  .sent .sa button { min-width: 40px; min-height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: transparent; font: inherit; font-size: 16px; cursor: pointer; color: var(--stone); }
+  .sent .sa button.done { border-color: var(--green-deep); color: var(--green-deep); }
+  .pinfo .pd { font-size: 14px; }
+  .pinfo .pd b { color: var(--green-deep); font-weight: 600; }
   .fixcall { margin: 0 12px 8px; display: flex; gap: 14px; justify-content: flex-end; }
   .fixcall .flag { background: none; border: 0; padding: 8px 2px; min-height: 36px; font: inherit; font-size: 13px; color: var(--muted, #6b7280); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .fixcall .flag:disabled { text-decoration: none; cursor: default; }
@@ -876,6 +887,10 @@ function dayPhase(d = new Date()) { const h = d.getHours() + d.getMinutes() / 60
             <span id="mic-label">Голосом</span>
           </button>
           <button class="tool" id="paste" type="button" hidden>Вставить</button>
+          <button class="tool" id="photo" type="button" title="Текст с фото страницы" aria-label="Текст с фото страницы">Фото</button>
+          <input type="file" id="photo-file" accept="image/*" hidden>
+          <button class="tool" id="subs" type="button" title="Перевести субтитры .srt или .vtt" aria-label="Перевести файл субтитров .srt или .vtt">Субтитры</button>
+          <input type="file" id="subs-file" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden>
           <button class="tool" id="clear" type="button">Очистить</button>
           <span class="grow"></span>
           <span class="count" id="count">0 / 3000</span>
@@ -893,8 +908,10 @@ function dayPhase(d = new Date()) { const h = d.getHours() + d.getMinutes() / 60
       <div class="output placeholder" id="output" dir="auto" aria-live="polite">Перевод появится здесь</div>
       <div class="phint" id="p-hint" hidden>Нажмите на слово перевода — покажу, откуда оно.</div>
       <div class="pinfo" id="p-info" hidden aria-live="polite"></div>
+      <div class="sents" id="sents" hidden aria-label="Перевод по предложениям"></div>
       <div class="status" id="status"></div>
       <div class="fixcall" id="fix-call" hidden>
+        <button class="flag" id="ok-btn" type="button">✓ Верно</button>
         <button class="flag" id="report-btn" type="button">Неправильный перевод?</button>
         <button class="flag" id="fix-call-btn" type="button">Исправить</button>
       </div>
@@ -1083,6 +1100,7 @@ function closePanels() { $("fix-panel").hidden = true; $("cmp-panel").hidden = t
 function hideExtras() {
   els.details.hidden = true; $("variants").hidden = true; $("base-info").hidden = true;
   $("p-hint").hidden = true; $("p-info").hidden = true; $("fix-call").hidden = true;
+  $("sents").hidden = true; $("sents").textContent = "";
 }
 function resetOutput(msg = "Перевод появится здесь") {
   lastResult = "";
@@ -1170,6 +1188,7 @@ function showPiece(btn, p) {
   f.textContent = p.from ? "Откуда: " + pieceWhere(p) : "В ингушском здесь нужно это слово";
   if (p.how === "unknown") f.textContent = "Нет в словаре. Если знаете перевод — нажмите «Сообщить об ошибке / Исправить».";
   box.append(w, f); box.hidden = false;
+  pieceDict(box, p);
 }
 // Полоса над переводом: откуда он и насколько ему можно верить.
 // kind: "native" — проверено носителем, "ok" — из базы, "ai" — перевёл ИИ.
@@ -1466,6 +1485,7 @@ async function translate() {
     setStatus(note, noteKind);
 
     addHistory(src, tgt, text, lastResult, { text: metaText, kind: metaKind });
+    renderSentences(my, text, src, tgt, useNoAi, fixT);
     // второй проход (ИИ заменяет слова, которых нет в ингушских текстах) — в фоне: перевод уже на экране,
     // кнопка свободна; если проверка найдёт лучше, перевод тихо обновится
     if (data.ai && tgt === "inh" && data.suspect && data.suspect.length && !data.repaired) repairLater(my, text, src, tgt, note, noteKind, fixT);
@@ -1486,6 +1506,8 @@ async function repairLater(my, text, src, tgt, note, noteKind, fixT) {
     if (my !== reqId) return; // уже переводят другой текст
     if (r.improved && r.translation) {
       lastResult = fixT(String(r.translation).trim());
+      // перевод сменился: прежняя отметка «✓ Верно» относилась к старому тексту
+      const okBtn = $("ok-btn"); okBtn.disabled = false; okBtn.classList.remove("done"); okBtn.textContent = "✓ Верно";
       markInto(els.output, lastResult, r.unknown);
       if (Array.isArray(r.variants) && r.variants.length) renderVariants(r.variants, fixT);
       setStatus("Перевод уточнён: заменены слова, которых нет в ингушских текстах." + (r.unknown && r.unknown.length ? " Подчёркнутые слова проверьте у носителя языка." : ""));
@@ -1567,8 +1589,11 @@ function renderDetails(v, fixS, fixT, hasVariants = false) {
 }
 
 /* ---------- исправить ---------- */
-function openFix(text) {
+// fixFor — исправление одного предложения из списка «по предложениям» ({ input, pair, row }); иначе — всего перевода
+let fixFor = null;
+function openFix(text, target = null) {
   closePanels();
+  fixFor = target;
   $("fix-text").value = text || lastResult;
   $("fix-key").hidden = !(lastPair && lastPair.tgt === "inh");
   $("fix-panel").hidden = false;
@@ -1576,16 +1601,27 @@ function openFix(text) {
   $("fix-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 els.fix.addEventListener("click", () => openFix());
+$("fix-cancel").addEventListener("click", () => { fixFor = null; });
 $("fix-cancel").addEventListener("click", () => { $("fix-panel").hidden = true; });
 $("fix-save").addEventListener("click", async () => {
-  if (!lastPair || !lastInput) return;
+  const one = fixFor;
+  const input = one ? one.input : lastInput, pair = one ? one.pair : lastPair;
+  if (!pair || !input) return;
   let translation = $("fix-text").value.trim();
-  if (lastPair.tgt === "inh") translation = fixPalochka(translation);
+  if (pair.tgt === "inh") translation = fixPalochka(translation);
   if (!translation) return;
   ANSWERS.clear();
   const btn = $("fix-save"); btn.disabled = true; btn.textContent = "Сохраняю…";
   try {
-    await api({ action: "correct", text: lastInput, translation, source: lastPair.src, target: lastPair.tgt, code: $("fix-code").value });
+    await api({ action: "correct", text: input, translation, source: pair.src, target: pair.tgt, code: $("fix-code").value });
+    if (one) {
+      // одно предложение: меняем только его строку
+      one.row.querySelector(".st").textContent = translation;
+      one.row.querySelector(".fx").classList.add("done");
+      fixFor = null; $("fix-panel").hidden = true;
+      setStatus("Сохранено. Спасибо! Это предложение дальше будет переводиться так.", "good");
+      return;
+    }
     lastResult = translation;
     els.output.classList.remove("placeholder"); els.output.textContent = translation;
     setMeta("Проверено носителем языка", "native");
@@ -1598,6 +1634,185 @@ $("fix-save").addEventListener("click", async () => {
   } finally {
     btn.disabled = false; btn.textContent = "Сохранить";
   }
+});
+
+/* ---------- по предложениям: ✓ верно / ✎ поправить ---------- */
+// Текст из нескольких предложений: под переводом — каждое предложение отдельно, со своими кнопками.
+// «✓» отправляет отметку «верно» (сохраняется на сервере в «confirms»; показать на /review — следующий шаг), «✎» — исправление только этого предложения.
+function splitSentences(text) {
+  // без lookbehind «(?<=…)»: старый Safari (iOS < 16.4) не разбирает его, и падает весь скрипт страницы
+  return String(text).replace(/([.!?…])\s+(?=\S)/g, "$1\n").split(/\n+/).map((x) => x.trim()).filter((x) => /[A-Za-zА-Яа-яЁёӀӏ]/.test(x));
+}
+// отметки уходят по одной: сервер читает и перезаписывает весь список, одновременные запросы теряли бы друг друга
+let confirmQ = Promise.resolve();
+async function confirmOk(btn, input, translation, pair) {
+  if (btn.classList.contains("done") || !input || !translation || !pair) return;
+  btn.disabled = true;
+  try {
+    const send = confirmQ.catch(() => {}).then(() => api({ action: "confirm", text: input, translation, source: pair.src, target: pair.tgt }));
+    confirmQ = send;
+    await send;
+    btn.classList.add("done"); btn.setAttribute("aria-label", "Отмечено: верно");
+    if (btn.id === "ok-btn") btn.textContent = "✓ Спасибо!";
+  } catch (e) {
+    btn.disabled = false;
+    setStatus(e.status === 501 ? "На этом сайте отметки не сохраняются." : "Не отправилось. Нажмите ещё раз.", "error");
+  }
+}
+$("ok-btn").addEventListener("click", (e) => confirmOk(e.currentTarget, lastInput, lastResult, lastPair));
+async function renderSentences(my, text, src, tgt, useNoAi, fixT) {
+  const box = $("sents");
+  box.textContent = ""; box.hidden = true;
+  const okBtn = $("ok-btn"); okBtn.disabled = false; okBtn.classList.remove("done"); okBtn.textContent = "✓ Верно";
+  const list = splitSentences(text);
+  if (list.length < 2 || list.length > 30) return;
+  const h = document.createElement("h2"); h.textContent = "По предложениям: ✓ верно, ✎ поправить";
+  box.appendChild(h);
+  const rows = list.map((sent, i) => {
+    const row = document.createElement("div"); row.className = "sent";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = String(i + 1).padStart(2, "0");
+    const st = document.createElement("div"); st.className = "st"; st.dir = "auto"; st.textContent = "…";
+    const ss = document.createElement("div"); ss.className = "ss"; ss.dir = "auto"; ss.textContent = sent;
+    const sa = document.createElement("div"); sa.className = "sa";
+    const ok = document.createElement("button"); ok.type = "button"; ok.className = "ok"; ok.textContent = "✓"; ok.title = "Верно"; ok.setAttribute("aria-label", "Верно: предложение " + (i + 1)); ok.disabled = true;
+    const fx = document.createElement("button"); fx.type = "button"; fx.className = "fx"; fx.textContent = "✎"; fx.title = "Поправить"; fx.setAttribute("aria-label", "Поправить: предложение " + (i + 1)); fx.disabled = true;
+    sa.append(ok, fx); row.append(n, st, sa, ss); box.appendChild(row);
+    return { row, st, ok, fx, sent };
+  });
+  box.hidden = false;
+  // по 4 запроса за раз: одинаковые ответы берутся из памяти страницы (api)
+  for (let k = 0; k < rows.length; k += 4) {
+    await Promise.all(rows.slice(k, k + 4).map(async (r) => {
+      let out = "";
+      try {
+        const d = await api({ text: r.sent, source: src, target: tgt, mode: isWord(r.sent) ? "word" : "text", noAi: true }); // без ИИ: по предложению — десятки запросов, ИИ на них не тратим
+        out = fixT(String(d.translation || "").trim());
+      } catch (e) { out = ""; }
+      if (my !== reqId) return;
+      r.st.textContent = out || "—";
+      if (!out) return;
+      r.ok.disabled = r.fx.disabled = false;
+      r.ok.addEventListener("click", () => confirmOk(r.ok, r.sent, r.st.textContent, { src, tgt }));
+      r.fx.addEventListener("click", () => openFix(r.st.textContent, { input: r.sent, pair: { src, tgt }, row: r.row }));
+    }));
+    if (my !== reqId) return;
+  }
+}
+
+/* ---------- нажал слово → словарь ---------- */
+// К «откуда это слово» добавляем, что знает словарь про исходное слово: другие переводы (без ИИ).
+async function pieceDict(box, p) {
+  if (!p || !p.from || p.how === "unknown" || !lastPair || String(p.from).split(/\s+/).length > 3) return;
+  const line = document.createElement("div"); line.className = "pd"; line.textContent = "Словарь: ищу…";
+  box.appendChild(line);
+  try {
+    const d = await api({ text: p.from, source: lastPair.src, target: lastPair.tgt, mode: "word", noAi: true });
+    const fixT = (x) => (lastPair && lastPair.tgt === "inh" ? fixPalochka(x) : x);
+    const seen = new Set(), out = [];
+    // пометка словаря — коротко: «старший», «ячменный» (класс и мн. ч. «в/б; мн. …» не нужны)
+    const short = (n) => { const x = String(n || "").split("·").pop().trim(); return x && x.length <= 30 && !/[;/]|раз$/.test(x) ? x : ""; };
+    for (const v of [{ text: d.translation }, ...(Array.isArray(d.variants) ? d.variants : [])]) {
+      const t = fixT(String((v && v.text) || "").trim());
+      if (!t || seen.has(t.toLowerCase()) || /^\[/.test(t)) continue;
+      seen.add(t.toLowerCase()); out.push({ t, note: short(v.note) });
+    }
+    if (!out.length) { line.textContent = "В словаре других значений нет."; return; }
+    line.textContent = "Словарь: ";
+    out.slice(0, 5).forEach((x, i) => {
+      if (i) line.appendChild(document.createTextNode(", "));
+      const b = document.createElement("b"); b.textContent = x.t; line.appendChild(b);
+      if (x.note) line.appendChild(document.createTextNode(" (" + x.note + ")"));
+    });
+  } catch (e) { line.textContent = "Словарь сейчас не отвечает."; }
+}
+
+/* ---------- субтитры .srt / .vtt ---------- */
+// Файл не уходит на сервер целиком: переводим текст каждой реплики, время и номера остаются как были.
+function parseSubs(raw) {
+  // реплики разделяет пустая строка; в ней бывают пробелы — это тоже граница
+  const blocks = String(raw).replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n(?:[ \t]*\n)+/);
+  return blocks.map((b) => {
+    const lines = b.split("\n");
+    const t = lines.findIndex((l) => l.includes("-->"));
+    if (t < 0) return { head: lines, text: [] };
+    return { head: lines.slice(0, t + 1), text: lines.slice(t + 1).filter((l) => l.trim()) };
+  });
+}
+$("subs").addEventListener("click", () => $("subs-file").click());
+$("subs-file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f || busy) return;
+  if (f.size > 2_000_000) { setStatus("Файл слишком большой (больше 2 МБ).", "error"); return; }
+  const src = els.src.value, tgt = els.tgt.value;
+  const fixT = (x) => (tgt === "inh" ? fixPalochka(x) : x);
+  let cues;
+  try { cues = parseSubs(await f.text()); } catch (err) { setStatus("Не получилось прочитать файл.", "error"); return; }
+  const todo = cues.filter((c) => c.text.length);
+  if (!todo.length) { setStatus("В файле не нашлось реплик с временем (строк со «-->»).", "error"); return; }
+  busy = true; els.go.disabled = true;
+  let done = 0, ok = 0;
+  try {
+    for (let k = 0; k < todo.length; k += 4) {
+      await Promise.all(todo.slice(k, k + 4).map(async (c) => {
+        const text = src === "inh" ? fixPalochka(c.text.join(" ")) : c.text.join(" ");
+        try {
+          const d = await api({ text, source: src, target: tgt, mode: isWord(text) ? "word" : "text", noAi: true }); // без ИИ: реплик сотни
+          const t = fixT(String(d.translation || "").trim());
+          if (t && !d.noAi) { c.text = [t]; ok++; }
+        } catch (err) { /* реплика остаётся как была */ }
+        done++;
+      }));
+      setStatus("Перевожу субтитры: " + done + " из " + todo.length + "…");
+    }
+    if (!ok) { setStatus("Не удалось перевести ни одной реплики. Проверьте интернет или выключите «Без ИИ» и попробуйте ещё раз.", "error"); return; }
+    const out = cues.map((c) => [...c.head, ...c.text].join("\n")).join("\n\n").trim() + "\n";
+    const ext = /\.vtt$/i.test(f.name) ? ".vtt" : ".srt";
+    const name = f.name.replace(/\.(srt|vtt)$/i, "") + "." + tgt + ext;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([out], { type: ext === ".vtt" ? "text/vtt" : "application/x-subrip" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const left = todo.length - ok;
+    setStatus("Готово: «" + name + "» скачан." + (left ? " Не переведено реплик: " + left + " из " + todo.length + " (остались как в оригинале)." : "") + " Перевод черновой, проверьте у носителя языка.", left ? "error" : "good");
+  } finally {
+    busy = false; els.go.disabled = false;
+  }
+});
+
+/* ---------- фото страницы → текст ---------- */
+// Распознавание текста — прямо в браузере (Tesseract.js, загружается только при первом нажатии; фото никуда
+// не отправляется). Ингушский пишется кириллицей: распознаём как русский, палочку правит fixPalochka.
+let tesseractP = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return tesseractP || (tesseractP = new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    sc.onload = () => (window.Tesseract ? ok(window.Tesseract) : no(new Error("no Tesseract")));
+    sc.onerror = () => { tesseractP = null; no(new Error("load")); };
+    document.head.appendChild(sc);
+  }));
+}
+$("photo").addEventListener("click", () => $("photo-file").click());
+$("photo-file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  const btn = $("photo"); btn.disabled = true;
+  setStatus("Читаю текст с фото… Первый раз это может занять до минуты.");
+  try {
+    const T = await loadTesseract();
+    const r = await T.recognize(f, "rus");
+    let text = String((r && r.data && r.data.text) || "").replace(/-\n(?=\S)/g, "").replace(/[ \t]*\n[ \t]*/g, "\n").replace(/([^.!?…\n])\n(?=[^\n])/g, "$1 ").trim();
+    if (els.src.value === "inh") text = fixPalochka(text);
+    if (!text) { setStatus("На фото не нашлось текста. Снимите страницу ровнее и при хорошем свете.", "error"); return; }
+    els.input.value = text.slice(0, MAX);
+    els.input.dispatchEvent(new Event("input"));
+    setStatus("Текст с фото вставлен. Проверьте его и нажмите «Перевести».", "good");
+  } catch (err) {
+    setStatus("Не получилось прочитать фото. Проверьте интернет и попробуйте ещё раз.", "error");
+  } finally { btn.disabled = false; }
 });
 
 /* ---------- сравнить ИИ ---------- */

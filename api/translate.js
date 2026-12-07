@@ -1404,6 +1404,25 @@ async function handleRequest(req, res) {
     }
   }
 
+  // --- «Верно»: человек подтвердил перевод предложения (кнопка ✓ под переводом) ---
+  // Только отметка для проверки: verified не ставит (это делает человек на /review).
+  if (action === "confirm") {
+    const store = phraseStore();
+    if (!store) return res.status(501).json({ error: "Сохранение недоступно на этом хостинге." });
+    const translation = String(fixT(body.translation || "") || "").trim();
+    if (!input || !translation) return res.status(400).json({ error: "Пустой перевод" });
+    try {
+      const list = (await store.get("confirms", { type: "json" })) || [];
+      list.push({ text: input.slice(0, 500), translation: translation.slice(0, 1000), source, target, at: new Date().toISOString() });
+      while (list.length > 2000) list.shift();
+      await store.setJSON("confirms", list);
+      return res.status(200).json({ ok: true, count: list.length });
+    } catch (e) {
+      console.error("confirm:", e.message);
+      return res.status(500).json({ error: "Не удалось отправить. Попробуйте ещё раз." });
+    }
+  }
+
   // --- сохранить исправление ---
   if (action === "correct") {
     const translation = fixT(body.translation || "").trim();
