@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a6b3d">
+<link rel="icon" href="/icon-192.png">
+<title>Админка — Ингушский переводчик</title>
+<style>
+  /* Админка: что переводили и жалобы «Неправильный перевод?». Оформление — как у /review. */
+  :root {
+    --snow: #ffffff; --mist: #f2f6f3; --ink: #14201a; --stone: #5d6a63; --line: #dbe5df;
+    --green: #0a6b3d; --green-deep: #07542f; --leaf: #e2f3e9; --on-green-soft: rgba(255, 255, 255, .78);
+    --amber: #fff1d6; --amber-ink: #7a4a00; --red: #b3261e; --radius: 18px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --snow: #111b16; --mist: #17241d; --ink: #e9f1ec; --stone: #9aaba2; --line: #26372e;
+      --green: #49c486; --green-deep: #6ad49c; --leaf: #173426; --amber: #3a2c12; --amber-ink: #ffc978; --red: #ff8a80; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--snow); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--snow); color: var(--ink);
+    font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 55%, transparent); outline-offset: 2px; }
+
+  .band { background: #0a6b3d; color: #fff; }
+  @media (prefers-color-scheme: dark) { .band { background: #0c3a25; } }
+  .band-in { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  .top .band-in { display: flex; align-items: center; gap: 12px; padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; }
+  .sign { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .sign svg { width: 34px; height: 34px; display: block; }
+  h1 { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+  .sub { margin: 2px 0 0; font-size: 13px; color: var(--on-green-soft); }
+  .band a { color: #fff; text-underline-offset: 3px; }
+  .top .grow { flex: 1; min-width: 0; }
+  .top .tools { display: flex; gap: 8px; }
+  .top .tools button { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 40px; }
+  .top .tools button:hover { background: rgba(255,255,255,.24); }
+  .bottom .band-in { padding-top: 14px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); font-size: 13px; color: var(--on-green-soft); }
+  .bottom p { margin: 0; }
+
+  .wrap { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 16px 16px 32px; display: grid; gap: 16px; align-content: start; }
+  .card { background: var(--mist); border-radius: var(--radius); padding: 18px 16px; display: grid; gap: 14px; }
+  .login { max-width: 440px; width: 100%; justify-self: center; }
+  label { font-size: 14px; color: var(--stone); display: grid; gap: 6px; }
+  input, select { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--snow); outline: none; min-height: 46px; }
+  input:focus, select:focus { border-color: var(--green); }
+  .login input { font-size: 20px; }
+  .btn { border: 1.5px solid var(--line); background: var(--snow); border-radius: 12px; padding: 10px 14px; font-size: 15px; font-weight: 650; cursor: pointer; min-height: 44px; touch-action: manipulation; }
+  .btn:hover { border-color: var(--green); }
+  .btn.primary { background: #0a6b3d; color: #fff; border-color: #0a6b3d; font-size: 18px; min-height: 54px; }
+  .btn.primary:hover { background: #07542f; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .status { font-size: 15px; min-height: 22px; margin: 0; color: var(--stone); }
+  .status.error { color: var(--amber-ink); }
+  .status:empty { display: none; }
+
+  /* цифры сверху */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .stat { background: var(--mist); border-radius: 16px; padding: 14px; display: grid; gap: 2px; }
+  .stat b { font-size: 28px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--stone); }
+  .stat.alert b { color: var(--amber-ink); }
+  .stat.alert { background: var(--amber); }
+  @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } }
+
+  /* график по дням */
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .chart-head h2 { margin: 0; font-size: 16px; }
+  .legend { display: flex; gap: 12px; font-size: 13px; color: var(--stone); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; align-items: end; height: 130px; }
+  .day { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 4px; min-width: 0; }
+  .col { display: flex; flex-direction: column-reverse; justify-content: flex-start; height: 100%; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--line) 45%, transparent); position: relative; }
+  .col i { display: block; width: 100%; }
+  .col .a { background: var(--green); }
+  .col .b { background: color-mix(in srgb, var(--green) 45%, var(--snow)); }
+  .col .c { background: color-mix(in srgb, var(--stone) 35%, var(--snow)); }
+  .day small { font-size: 11px; color: var(--stone); text-align: center; white-space: nowrap; overflow: hidden; }
+  .day.today small { color: var(--ink); font-weight: 700; }
+  .day[title] { cursor: default; }
+
+  /* вкладки и фильтры */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--mist); padding: 5px; border-radius: 16px; }
+  .tab { border: 0; border-radius: 12px; padding: 10px 8px; font-size: 16px; font-weight: 650; background: transparent; color: var(--stone); cursor: pointer; min-height: 50px; }
+  .tab[aria-selected="true"] { background: #0a6b3d; color: #fff; }
+  .tab .n { display: inline-block; margin-left: 6px; font-size: 13px; padding: 1px 8px; border-radius: 99px; background: var(--amber); color: var(--amber-ink); }
+  .tab[aria-selected="true"] .n { background: rgba(255,255,255,.22); color: #fff; }
+  .tab .n:empty { display: none; }
+  .filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; }
+  @media (max-width: 720px) { .filters { grid-template-columns: 1fr 1fr; } .filters .search, .filters #state, .filters #how { grid-column: 1 / -1; } }
+  @media (max-width: 420px) { .top .tools button { padding: 6px 10px; font-size: 13px; min-height: 36px; } h1 { font-size: 18px; } }
+  .summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--stone); }
+  .summary .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+  /* записи */
+  .list { display: grid; gap: 10px; }
+  .item { background: var(--mist); border-radius: 16px; padding: 14px 16px; display: grid; gap: 8px; border-left: 4px solid transparent; }
+  .item.new { border-left-color: var(--amber-ink); }
+  .item.done { opacity: .72; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; color: var(--stone); }
+  .chip { background: var(--leaf); color: var(--green-deep); border-radius: 99px; padding: 2px 10px; font-weight: 650; font-size: 12px; white-space: nowrap; }
+  .chip.warn { background: var(--amber); color: var(--amber-ink); }
+  .chip.grey { background: color-mix(in srgb, var(--line) 70%, transparent); color: var(--stone); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; gap: 6px; } }
+  .pair .tag { font-size: 12px; color: var(--stone); font-weight: 600; }
+  .pair .txt { font-size: 17px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .pair .out { color: var(--green-deep); font-weight: 600; }
+  .pair .none { color: var(--stone); font-style: italic; font-weight: 400; }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row-actions .btn { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+  .row-actions .btn.ok { background: #0a6b3d; color: #fff; border-color: #0a6b3d; }
+  mark { background: color-mix(in srgb, #ffd54a 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .empty { text-align: center; color: var(--stone); padding: 28px 12px; background: var(--mist); border-radius: 16px; }
+  .more { justify-self: center; }
+  .note { font-size: 13px; color: var(--stone); margin: 0; }
+  /* --- обзор, словарь, правка --- */
+  @media (max-width: 480px) {
+    .top .band-in { flex-wrap: wrap; row-gap: 10px; }
+    .top .tools { width: 100%; }
+    .top .tools button { flex: 1; }
+  }
+  .sub { white-space: nowrap; }
+  .tabs4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 560px) { .tabs4 { grid-template-columns: 1fr 1fr; } }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .card h2 { margin: 0; font-size: 16px; }
+  .card .hint { margin: -6px 0 0; font-size: 13px; color: var(--stone); }
+  .chart.small { height: 90px; }
+  .chart.weeks { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .col .r { background: var(--amber-ink); opacity: .75; }
+  .split { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .split i { display: block; height: 100%; }
+  .hbars { display: grid; gap: 8px; }
+  .hbar { display: grid; grid-template-columns: 9.5em 1fr 3.5em; gap: 8px; align-items: center; font-size: 14px; }
+  .hbar .track { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--line) 45%, transparent); overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+  .hbar .track i.warn { background: var(--amber-ink); opacity: .75; }
+  .hbar b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .rank li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: var(--snow); border-radius: 12px; padding: 8px 10px; }
+  .rank .cnt { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--green-deep); min-width: 2.2em; text-align: center; }
+  .rank .body { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; }
+  .rank .body small { display: block; color: var(--stone); font-size: 13px; }
+  .rank .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  .rank .tr { color: var(--green-deep); font-weight: 600; }
+  .rank .tr.none { color: var(--amber-ink); font-weight: 500; font-style: italic; }
+  .editor { display: grid; gap: 10px; background: var(--snow); border: 1.5px solid var(--green); border-radius: 14px; padding: 12px; }
+  .editor .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 560px) { .editor .two { grid-template-columns: 1fr; } }
+  .editor textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--snow); min-height: 70px; resize: vertical; font: inherit; font-size: 17px; outline: none; }
+  .editor textarea:focus { border-color: var(--green); }
+  .editor .with-pal { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: stretch; }
+  .editor .pal { min-width: 46px; font-size: 20px; color: var(--green-deep); }
+  .editor .err { color: var(--amber-ink); font-size: 14px; margin: 0; }
+  .editor .err:empty { display: none; }
+  .editor .note { margin: 0; }
+  .btn.danger { color: var(--red); }
+  .btn.danger.sure { background: var(--red); color: #fff; border-color: var(--red); }
+  .fixed { font-size: 14px; color: var(--green-deep); margin: 0; }
+  .addbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #14201a; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 15px; z-index: 9; max-width: calc(100% - 32px); }
+  @media (prefers-color-scheme: dark) { .toast { background: #e9f1ec; color: #14201a; } }
+  /* --- v3: живой режим, качество, тепловая карта, рекорды, сервер, копия, противоречия --- */
+  .live-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .live-head h2 { margin: 0; font-size: 16px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .live-head .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+  .live-head .btn[aria-pressed="true"] { background: #0a6b3d; color: #fff; border-color: #0a6b3d; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--stone) 45%, transparent); flex: none; position: relative; }
+  .dot.on { background: #2fb36b; }
+  .dot.on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #2fb36b; animation: pulse 1.8s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(2.8); opacity: 0; } }
+  .live li { grid-template-columns: 3.6em minmax(0, 1fr); }
+  .live .tm { font-size: 12px; color: var(--stone); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .live li.fresh { animation: slidein .5s ease-out; }
+  @keyframes slidein { from { opacity: 0; transform: translateY(-6px); background: var(--leaf); } to { opacity: 1; transform: none; } }
+  .col .q { background: var(--green); }
+  .col .q.low { background: var(--amber-ink); opacity: .75; }
+  .heat { display: grid; grid-template-columns: 1.7em repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 10px; color: var(--stone); }
+  .heat span { text-align: center; line-height: 1.6; white-space: nowrap; overflow: visible; }
+  .heat .wd { text-align: left; font-size: 11px; align-self: center; }
+  .heat i { display: block; aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--line) 45%, transparent); min-width: 0; }
+  .heat-legend i { background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .heat i.l1, .heat-legend i.l1 { background: color-mix(in srgb, var(--green) 22%, var(--snow)); }
+  .heat i.l2, .heat-legend i.l2 { background: color-mix(in srgb, var(--green) 45%, var(--snow)); }
+  .heat i.l3, .heat-legend i.l3 { background: color-mix(in srgb, var(--green) 70%, var(--snow)); }
+  .heat i.l4, .heat-legend i.l4 { background: var(--green); }
+  @media (min-width: 700px) { .heat i { aspect-ratio: auto; height: 20px; } }
+  .grid2 > .card { align-content: start; }
+  .heat-legend { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--stone); justify-content: flex-end; }
+  .heat-legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini div { background: var(--snow); border-radius: 12px; padding: 10px 12px; display: grid; gap: 1px; min-width: 0; }
+  .mini b { font-size: 22px; line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .mini span { font-size: 12.5px; color: var(--stone); }
+  .goal { display: grid; gap: 6px; font-size: 14px; }
+  .goal .split i { background: var(--green); }
+  .cheer { margin: 0; font-size: 14px; font-weight: 650; color: var(--green-deep); background: var(--leaf); border-radius: 10px; padding: 6px 10px; }
+  .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  @media (max-width: 560px) { .kv { grid-template-columns: 1fr 1fr; } }
+  .kv div { background: var(--snow); border-radius: 12px; padding: 8px 12px; min-width: 0; }
+  .kv dt { font-size: 12px; color: var(--stone); }
+  .kv dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .restore { display: grid; gap: 10px; background: var(--snow); border: 1.5px solid var(--green); border-radius: 14px; padding: 12px; }
+  .restore ul { margin: 0; padding-left: 20px; font-size: 15px; }
+  .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+  .file-btn:focus-within { outline: 3px solid color-mix(in srgb, var(--green) 55%, transparent); outline-offset: 2px; border-color: var(--green); }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; padding: 0; }
+  .conflict { border-left: 4px solid var(--amber-ink); }
+  #add-slot:empty, #restore-box:empty { display: none; }
+  .conflict .grp { display: grid; gap: 6px; background: var(--snow); border-radius: 12px; padding: 10px 12px; }
+  .conflict .grp > b { font-size: 15px; overflow-wrap: anywhere; }
+  .conflict .opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .conflict .opt .tr { color: var(--green-deep); font-weight: 600; overflow-wrap: anywhere; }
+  .conflict .opt small { display: block; color: var(--stone); font-size: 12px; font-weight: 400; }
+  .conflict .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="band-in">
+    <div class="sign" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none" stroke="#d3212c" stroke-width="3.6" stroke-linecap="round">
+        <circle cx="24" cy="24" r="7.6"/>
+        <path d="M24 16.4C24 9.6 28.6 5.6 35 6.4"/>
+        <path d="M24 16.4C24 9.6 28.6 5.6 35 6.4" transform="rotate(120 24 24)"/>
+        <path d="M24 16.4C24 9.6 28.6 5.6 35 6.4" transform="rotate(240 24 24)"/>
+      </svg>
+    </div>
+    <div class="grow">
+      <h1>Админка</h1>
+      <p class="sub"><a href="/">Переводчик</a> · <a href="/review">Проверка</a></p>
+    </div>
+    <div class="tools" id="tools" hidden>
+      <button type="button" id="backup" title="Скачать резервную копию словаря, жалоб и журнала">Копия</button>
+      <button type="button" id="refresh" title="Загрузить заново">Обновить</button>
+      <button type="button" id="logout">Выйти</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <form class="card login" id="login">
+    <label>Код администратора
+      <input id="code" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn primary" type="submit" id="enter">Войти</button>
+    <p class="status" id="login-status" aria-live="polite"></p>
+  </form>
+
+  <div id="app" hidden>
+    <div class="wrap" style="padding:0">
+      <div class="stats" id="stats"></div>
+
+      <div class="tabs tabs4" role="tablist">
+        <button class="tab" id="tab-overview" role="tab" aria-selected="true" type="button">Обзор</button>
+        <button class="tab" id="tab-reports" role="tab" aria-selected="false" type="button">Жалобы<span class="n" id="n-reports"></span></button>
+        <button class="tab" id="tab-log" role="tab" aria-selected="false" type="button">Переводы</button>
+        <button class="tab" id="tab-dict" role="tab" aria-selected="false" type="button">Словарь<span class="n" id="n-dict" style="background:var(--leaf);color:var(--green-deep)"></span></button>
+      </div>
+
+      <!-- Обзор: графики, частые фразы, слова без перевода -->
+      <div id="overview" class="wrap" style="padding:0">
+        <section class="card" aria-label="Сейчас на сайте">
+          <div class="live-head">
+            <h2><span class="dot" id="live-dot" aria-hidden="true"></span>Сейчас на сайте</h2>
+            <button class="btn" type="button" id="live-toggle" aria-pressed="false" title="Обновлять каждые 20 секунд">Живой режим</button>
+          </div>
+          <p class="hint" id="live-hour"></p>
+          <ol class="rank live" id="live"></ol>
+          <p class="sr" id="live-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-label="Переводы по дням">
+          <div class="chart-head">
+            <h2>Переводы за 14 дней</h2>
+            <div class="legend"><span><i style="background:var(--green)"></i>рус → инг</span><span><i style="background:color-mix(in srgb, var(--green) 45%, var(--snow))"></i>инг → рус</span><span><i style="background:color-mix(in srgb, var(--stone) 35%, var(--snow))"></i>без перевода</span></div>
+          </div>
+          <div class="chart" id="chart"></div>
+        </section>
+
+        <div class="grid2">
+          <section class="card" aria-label="Качество по дням">
+            <div class="chart-head"><h2>Нашлось целиком</h2><span class="legend" id="quality-avg"></span></div>
+            <p class="hint">Доля переводов за день без пропусков: не пусто и без [слов в скобках].</p>
+            <div class="chart small" id="quality"></div>
+          </section>
+          <section class="card" aria-label="Рекорды">
+            <h2>Рекорды</h2>
+            <div id="records" class="mini"></div>
+            <div class="goal" id="goal"></div>
+          </section>
+        </div>
+
+        <div class="grid2">
+          <section class="card" aria-label="Переводы по неделям">
+            <h2>По неделям</h2>
+            <div class="chart small weeks" id="weeks"></div>
+          </section>
+          <section class="card" aria-label="Жалобы по дням">
+            <h2>Жалобы за 14 дней</h2>
+            <div class="chart small" id="rchart"></div>
+          </section>
+        </div>
+
+        <section class="card" aria-label="Когда переводят">
+          <div class="chart-head"><h2>Когда переводят</h2><span class="heat-legend" id="heat-legend"></span></div>
+          <p class="hint" id="heat-hint"></p>
+          <div class="heat" id="heatmap" role="img" aria-label="Переводы по дням недели и часам"></div>
+        </section>
+
+        <div class="grid2">
+          <section class="card">
+            <h2>Направление</h2>
+            <div class="split" id="split"></div>
+            <div class="legend" id="split-legend"></div>
+          </section>
+          <section class="card">
+            <h2>Откуда ответ</h2>
+            <p class="hint">По последним переводам в журнале.</p>
+            <div class="hbars" id="sources"></div>
+          </section>
+        </div>
+
+        <div class="grid2">
+          <section class="card">
+            <h2>Частые запросы</h2>
+            <p class="hint">Что переводят чаще всего. Плохой перевод можно сразу исправить.</p>
+            <ol class="rank" id="popular"></ol>
+          </section>
+          <section class="card">
+            <h2>Слова без перевода</h2>
+            <p class="hint">Чего нет в словаре: такие слова люди ищут, а сайт не знает. Нажмите «Добавить», чтобы внести перевод.</p>
+            <ol class="rank" id="missed"></ol>
+          </section>
+        </div>
+
+        <section class="card" aria-label="Копия">
+          <h2>Копия</h2>
+          <p class="hint">Скачайте копию словаря, жалоб и журнала. Из файла копии можно вернуть то, чего сейчас нет: ничего не удаляется и не перезаписывается, а то, что не помещается в лимиты хранилища, пропускается.</p>
+          <div class="row-actions">
+            <button class="btn" type="button" id="backup2">Скачать копию</button>
+            <span class="btn file-btn">Восстановить из файла<input type="file" id="restore-file" accept=".json,application/json" aria-label="Восстановить из файла копии"></span>
+          </div>
+          <div id="restore-box"></div>
+        </section>
+
+        <section class="card" aria-label="Очистка">
+          <h2>Очистка</h2>
+          <p class="hint">Перед очисткой сайт сам скачает резервную копию, а последнюю очистку можно вернуть. Словарь сайта здесь не трогается.</p>
+          <div class="row-actions" id="clear-actions"></div>
+          <p class="fixed" id="undo-row" hidden></p>
+        </section>
+
+        <section class="card" aria-label="Сервер">
+          <h2>Сервер</h2>
+          <dl class="kv" id="server"></dl>
+        </section>
+      </div>
+
+      <!-- списки: жалобы, переводы, словарь -->
+      <div id="lists" class="wrap" style="padding:0" hidden>
+        <section class="card">
+          <div class="filters">
+            <input class="search" id="q" type="search" placeholder="Поиск по тексту и переводу" autocomplete="off" aria-label="Поиск">
+            <select id="dir" aria-label="Направление">
+              <option value="">рус ↔ инг</option>
+              <option value="ru>inh">рус → инг</option>
+              <option value="inh>ru">инг → рус</option>
+            </select>
+            <select id="period" aria-label="Период">
+              <option value="">За всё время</option>
+              <option value="1">Сегодня</option>
+              <option value="7">7 дней</option>
+              <option value="30">30 дней</option>
+            </select>
+            <select id="state" aria-label="Статус жалобы">
+              <option value="new">Новые</option>
+              <option value="done">Обработанные</option>
+              <option value="">Все жалобы</option>
+            </select>
+            <select id="how" aria-label="Откуда перевод" hidden>
+              <option value="">Любой ответ</option>
+              <option value="none">Без перевода</option>
+              <option value="chunks">По словам (черновик)</option>
+              <option value="rules">Правила грамматики</option>
+              <option value="base">Из базы</option>
+              <option value="verified">Проверено носителем</option>
+              <option value="ai">ИИ</option>
+            </select>
+          </div>
+          <div class="summary">
+            <span id="shown" aria-live="polite"></span>
+            <span class="addbar">
+              <button class="btn" type="button" id="add" hidden>+ Добавить слово или фразу</button>
+              <button class="btn" type="button" id="to-claude" hidden title="Скопировать жалобы готовым сообщением для Claude">Жалобы → Claude</button>
+              <button class="btn" type="button" id="csv">Скачать CSV</button>
+            </span>
+          </div>
+        </section>
+        <div id="add-slot"></div>
+        <section class="card conflict" id="conflicts" hidden></section>
+        <div class="list" id="list"></div>
+        <button class="btn more" type="button" id="more" hidden>Показать ещё</button>
+      </div>
+
+      <p class="status error" id="app-status" aria-live="polite"></p>
+      <p class="note" id="foot"></p>
+    </div>
+  </div>
+</div>
+
+<footer class="band bottom">
+  <div class="band-in"><p>Журнал хранит только текст и перевод: без IP-адресов и данных о людях. Исправления из админки сайт сразу использует как ответ носителя языка.</p></div>
+</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const PAGE = 60;
+const KEY = "inh-admin-code";
+let code = "";
+let data = null;           // { reports, log, stats, dict, popular, missed, storage, logging }
+let tab = "overview";
+let limit = PAGE;
+
+function store(get, val) {
+  try { if (get) return sessionStorage.getItem(KEY) || ""; if (val) sessionStorage.setItem(KEY, val); else sessionStorage.removeItem(KEY); } catch (e) {}
+  return "";
+}
+
+async function api(body) {
+  const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "admin", code, ...body }) });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw Object.assign(new Error(j.error || "Ошибка " + r.status), { status: r.status });
+  return j;
+}
+
+let toastTimer = null;
+function toast(text) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600);
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function button(text, cls, onClick) { const b = el("button", "btn" + (cls ? " " + cls : ""), text); b.type = "button"; if (onClick) b.addEventListener("click", onClick); return b; }
+
+// ---------- вход ----------
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  code = $("code").value.trim();
+  if (!code) return;
+  $("enter").disabled = true;
+  $("login-status").className = "status";
+  $("login-status").textContent = "Загружаю…";
+  try {
+    await load();
+    store(false, code);
+  } catch (err) {
+    $("login-status").className = "status error";
+    $("login-status").textContent = err.message;
+  } finally { $("enter").disabled = false; }
+});
+function signOut(msg) {
+  setLive(false, false);
+  store(false, ""); code = ""; data = null;
+  $("app").hidden = true; $("tools").hidden = true; $("login").hidden = false;
+  $("code").value = "";
+  $("login-status").className = msg ? "status error" : "status";
+  $("login-status").textContent = msg || "";
+}
+$("logout").addEventListener("click", () => signOut(""));
+$("refresh").addEventListener("click", async () => {
+  $("refresh").disabled = true;
+  try { await load(); toast("Обновлено"); } catch (err) { $("app-status").textContent = err.message; } finally { $("refresh").disabled = false; }
+});
+$("backup").addEventListener("click", async () => {
+  $("backup").disabled = true;
+  try {
+    const b = await api({ op: "backup" });
+    download("ingush-backup-" + dayKey(new Date()) + ".json", JSON.stringify(b, null, 1), "application/json");
+    toast("Копия скачана: словарь " + (b.corrections || []).length + ", жалоб " + (b.reports || []).length + ", журнал " + (b.log || []).length);
+  } catch (err) { $("app-status").textContent = err.message; } finally { $("backup").disabled = false; }
+});
+
+$("backup2").addEventListener("click", () => $("backup").click());
+
+async function load() {
+  data = await api({ op: "data" });
+  $("app-status").textContent = "";
+  $("login").hidden = true; $("app").hidden = false; $("tools").hidden = false;
+  liveRows = null; liveHour = null;
+  renderAll();
+  if (!liveInit) { liveInit = true; let on = false; try { on = localStorage.getItem("inh-admin-live") === "1"; } catch (e) {} if (on) setLive(true); }
+}
+let liveInit = false;
+function renderAll() { renderStats(); renderOverview(); renderV3(); renderClear(); renderList(); }
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- даты ----------
+const pad = (n) => String(n).padStart(2, "0");
+const dayKey = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); // местный день
+const utcKey = (d) => d.toISOString().slice(0, 10);
+function when(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const now = new Date();
+  const mins = Math.round((now - d) / 60000);
+  const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  if (mins < 1) return "только что";
+  if (mins < 60) return mins + " мин назад";
+  if (dayKey(d) === dayKey(now)) return "сегодня, " + time;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (dayKey(d) === dayKey(y)) return "вчера, " + time;
+  return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + ", " + time;
+}
+const inDays = (iso, days) => !days || (Date.now() - new Date(iso).getTime()) <= days * 864e5;
+const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");
+const LANG = { ru: "рус", inh: "инг", en: "англ", ce: "чеч" };
+const dirName = (r) => (LANG[r.source] || r.source) + " → " + (LANG[r.target] || r.target);
+
+// ---------- цифры ----------
+function renderStats() {
+  const days = data.stats || {};
+  const today = utcKey(new Date());
+  let week = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(Date.now() - i * 864e5); week += (days[utcKey(d)] || {}).total || 0; }
+  const fresh = data.reports.filter((r) => !r.handled).length;
+  const cells = [
+    [fmt((days[today] || {}).total || 0), "переводов сегодня"],
+    [fmt(week), "за 7 дней"],
+    [fmt((data.dict || []).length), "слов и фраз в словаре сайта"],
+    [fmt(fresh), fresh === 1 ? "новая жалоба" : "новых жалоб", fresh > 0],
+  ];
+  const box = $("stats");
+  box.textContent = "";
+  for (const [n, label, alert] of cells) {
+    const c = el("div", "stat" + (alert ? " alert" : ""));
+    c.append(el("b", "", n), el("span", "", label));
+    box.append(c);
+  }
+  $("n-reports").textContent = fresh ? String(fresh) : "";
+  $("n-dict").textContent = (data.dict || []).length ? String(data.dict.length) : "";
+  const nc = (data.conflicts || []).length;
+  $("tab-dict").title = fmt((data.dict || []).length) + " записей в словаре сайта" + (nc ? "; противоречий: " + nc : "");
+  const where = { supabase: "Supabase", netlify: "Netlify Blobs", local: "папка local-data", none: "нет хранилища — данные не сохраняются" }[data.storage] || data.storage;
+  $("foot").textContent = "Хранилище: " + where + "." + (data.logging ? " Журнал хранит последние 3000 переводов, счётчики по дням — 4 месяца." : " Журнал переводов выключен (ADMIN_LOG=0).");
+}
+
+// ---------- графики ----------
+// columns: [{ label, title, today, parts: [[cls, n], ...] }]
+function bars(box, columns, fixedMax) {
+  box.textContent = "";
+  const max = fixedMax || Math.max(1, ...columns.map((c) => c.parts.reduce((s, p) => s + p[1], 0)));
+  for (const c of columns) {
+    const day = el("div", "day" + (c.today ? " today" : ""));
+    day.title = c.title;
+    const col = el("div", "col");
+    for (const [cls, n] of c.parts) {
+      if (n <= 0) continue;
+      const bar = el("i", cls); bar.style.height = (n / max) * 100 + "%"; col.append(bar);
+    }
+    day.append(col, el("small", "", c.label));
+    box.append(day);
+  }
+}
+
+function renderOverview() {
+  const days = data.stats || {};
+  // 14 дней
+  const cols = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 864e5);
+    const s = days[utcKey(d)] || { total: 0, ruInh: 0, inhRu: 0, empty: 0 };
+    const empty = Math.min(s.empty || 0, s.total);
+    const ok = Math.max(0, s.total - empty);
+    const ru = s.total ? (s.ruInh / s.total) * ok : 0;
+    cols.push({
+      label: i === 0 ? "сег." : String(d.getDate()), today: i === 0,
+      title: d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ": " + s.total + " (рус→инг " + s.ruInh + ", инг→рус " + s.inhRu + "; без перевода " + (s.empty || 0) + ")",
+      parts: [["a", ru], ["b", Math.max(0, ok - ru)], ["c", empty]],
+    });
+  }
+  bars($("chart"), cols);
+
+  // 12 недель (неделя с понедельника)
+  const monday = (d) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x; };
+  const thisWeek = monday(new Date());
+  const weeks = [];
+  for (let i = 11; i >= 0; i--) { const start = new Date(thisWeek); start.setUTCDate(start.getUTCDate() - i * 7); weeks.push({ start, total: 0 }); }
+  for (const [k, s] of Object.entries(days)) {
+    const t = Date.parse(k + "T00:00:00Z");
+    for (let j = weeks.length - 1; j >= 0; j--) if (t >= weeks[j].start.getTime()) { if (t < weeks[j].start.getTime() + 7 * 864e5) weeks[j].total += s.total || 0; break; }
+  }
+  bars($("weeks"), weeks.map((w, i) => ({
+    label: i === 11 ? "эта" : w.start.getUTCDate() + "." + (w.start.getUTCMonth() + 1), today: i === 11,
+    title: "Неделя с " + w.start.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" }) + ": " + w.total,
+    parts: [["a", w.total]],
+  })));
+  [...$("weeks").querySelectorAll("small")].forEach((s, i) => { if (i % 2 && i !== 11 && window.innerWidth < 560) s.textContent = "\u00a0"; });
+
+  // жалобы за 14 дней
+  const rc = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 864e5);
+    const k = dayKey(d);
+    const n = data.reports.filter((r) => dayKey(new Date(r.at)) === k).length;
+    rc.push({ label: i === 0 ? "сег." : String(d.getDate()), today: i === 0, title: d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ": жалоб " + n, parts: [["r", n]] });
+  }
+  bars($("rchart"), rc);
+
+  // направление (за всё время по счётчикам)
+  let ru = 0, inh = 0, other = 0;
+  for (const s of Object.values(days)) { ru += s.ruInh || 0; inh += s.inhRu || 0; other += Math.max(0, (s.total || 0) - (s.ruInh || 0) - (s.inhRu || 0)); }
+  const all = ru + inh + other;
+  const split = $("split"); split.textContent = "";
+  const lg = $("split-legend"); lg.textContent = "";
+  for (const [n, color, name] of [[ru, "var(--green)", "рус → инг"], [inh, "color-mix(in srgb, var(--green) 45%, var(--snow))", "инг → рус"], [other, "color-mix(in srgb, var(--stone) 35%, var(--snow))", "другие"]]) {
+    if (!n && name === "другие") continue;
+    const i = el("i"); i.style.width = all ? (n / all) * 100 + "%" : "0"; i.style.background = color; split.append(i);
+    const s = el("span"); const dot = el("i"); dot.style.background = color; s.append(dot, name + ": " + fmt(n) + (all ? " (" + Math.round((n / all) * 100) + "%)" : "")); lg.append(s);
+  }
+
+  // откуда ответ
+  const HOWS = [["base", "Из базы"], ["verified", "Носитель языка"], ["rules", "Правила"], ["chunks", "По словам"], ["ai", "ИИ"], ["none", "Не нашлось"]];
+  const cnt = {};
+  for (const e of data.log) cnt[e.how || "none"] = (cnt[e.how || "none"] || 0) + 1;
+  const src = $("sources"); src.textContent = "";
+  const total = data.log.length || 1;
+  for (const [k, name] of HOWS) {
+    const n = cnt[k] || 0;
+    if (!n && (k === "ai" || k === "verified")) continue;
+    const row = el("div", "hbar");
+    const tr = el("div", "track"); const i = el("i", k === "none" || k === "chunks" ? "warn" : ""); i.style.width = (n / total) * 100 + "%"; tr.append(i);
+    row.append(el("span", "", name), tr, el("b", "", Math.round((n / total) * 100) + "%"));
+    row.title = fmt(n) + " из " + fmt(data.log.length);
+    src.append(row);
+  }
+
+  // частые запросы
+  const pop = $("popular"); pop.textContent = "";
+  if (!data.popular.length) pop.append(el("li", "", "Пока нет повторяющихся запросов."));
+  for (const p of data.popular.slice(0, 15)) {
+    const li = el("li");
+    const body = el("div", "body");
+    body.append(document.createTextNode(p.text));
+    const sm = el("small");
+    sm.append(dirName(p) + ": ");
+    sm.append(p.translation ? el("span", "tr", p.translation) : el("span", "tr none", "нет перевода"));
+    body.append(sm);
+    const fix = button(p.translation ? "Исправить" : "Добавить", "", () => {
+      if (li.nextElementSibling && li.nextElementSibling.classList.contains("ed")) { li.nextElementSibling.remove(); return; }
+      const wrap = el("li", "ed"); wrap.style.display = "block"; wrap.style.padding = "0"; wrap.style.background = "transparent";
+      wrap.append(editor({ source: p.source, target: p.target, text: p.text, translation: p.translation && p.how !== "chunks" ? p.translation : "", lockText: true,
+        onSave: async (v) => { await saveEntry(v); p.translation = v.translation; p.how = "verified"; renderOverview(); } , onCancel: () => wrap.remove() }));
+      li.after(wrap);
+    });
+    li.append(el("span", "cnt", "×" + p.count), body, fix);
+    pop.append(li);
+  }
+
+  // слова без перевода
+  const ms = $("missed"); ms.textContent = "";
+  if (!data.missed.length) ms.append(el("li", "", "Пока пусто — все слова нашлись."));
+  for (const m of data.missed.slice(0, 15)) {
+    const li = el("li");
+    const body = el("div", "body");
+    body.append(el("b", "", m.word));
+    body.append(el("small", "", (LANG[m.source] || m.source) + " · «" + m.example + "»"));
+    const add = button("Добавить", "", () => {
+      if (li.nextElementSibling && li.nextElementSibling.classList.contains("ed")) { li.nextElementSibling.remove(); return; }
+      const wrap = el("li", "ed"); wrap.style.display = "block"; wrap.style.padding = "0"; wrap.style.background = "transparent";
+      wrap.append(editor({ source: m.source, target: m.target || (m.source === "inh" ? "ru" : "inh"), text: m.word, translation: "",
+        onSave: async (v) => { await saveEntry(v); data.missed = data.missed.filter((x) => x !== m); renderOverview(); }, onCancel: () => wrap.remove() }));
+      li.after(wrap);
+    });
+    li.append(el("span", "cnt", "×" + m.count), body, add);
+    ms.append(li);
+  }
+}
+
+// ---------- v3: сейчас на сайте, качество, тепловая карта, рекорды, сервер ----------
+function renderV3() { renderLive(); renderQuality(); renderHeat(); renderRecords(); renderServer(); }
+
+// «Сейчас на сайте»: последние 8 переводов; «Живой режим» — опрос op live раз в 20 секунд, пока вкладка открыта
+let liveOn = false, liveTimer = null, liveRows = null, liveHour = null;
+const logKey = (e) => e.at + "|" + e.text;
+function hourCount(list) { const t = Date.now() - 3600e3; return list.filter((e) => Date.parse(e.at) >= t).length; }
+function renderLive(fresh) {
+  const rows = (liveRows || data.log).slice(0, 8);
+  const n = liveHour == null ? hourCount(data.log) : liveHour;
+  $("live-hour").textContent = "за последний час: " + fmt(n);
+  $("live-dot").className = "dot" + (liveOn ? " on" : "");
+  $("live-dot").title = liveOn ? "живой режим включён" : "";
+  const box = $("live"); box.textContent = "";
+  if (!rows.length) box.append(el("li", "", "Пока никто ничего не переводил."));
+  for (const e of rows) {
+    const li = el("li", fresh && fresh.has(logKey(e)) ? "fresh" : "");
+    const tm = el("span", "tm", shortTime(e.at)); tm.title = new Date(e.at).toLocaleString("ru-RU");
+    const body = el("div", "body");
+    body.append(document.createTextNode(e.text.length > 140 ? e.text.slice(0, 140) + "…" : e.text));
+    const sm = el("small"); sm.append(dirName(e) + ": ");
+    const t = String(e.translation || "");
+    sm.append(t ? el("span", "tr", t.length > 140 ? t.slice(0, 140) + "…" : t) : el("span", "tr none", "нет перевода"));
+    body.append(sm);
+    li.append(tm, body);
+    box.append(li);
+  }
+}
+// коротко для узкой колонки: «5 мин», «14:03», «25.11»
+function shortTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const mins = Math.round((Date.now() - d) / 60000);
+  if (mins < 1) return "сейчас";
+  if (mins < 60) return mins + " мин";
+  if (dayKey(d) === dayKey(new Date())) return pad(d.getHours()) + ":" + pad(d.getMinutes());
+  return pad(d.getDate()) + "." + pad(d.getMonth() + 1);
+}
+let liveSeq = 0, liveBusy = false;
+async function pollLive() {
+  if (!liveOn || document.hidden || !code || !data || liveBusy) return;
+  liveBusy = true;
+  const seq = ++liveSeq, myCode = code;
+  try {
+    const out = await api({ op: "live" });
+    if (seq !== liveSeq || !liveOn || !data || !code || code !== myCode) return; // устаревший ответ — пропускаем
+    // новые записи (по at+text) — и в список «Переводы», без повторов и в прежнем порядке (новые сверху)
+    const have = new Set(data.log.map(logKey));
+    const add = out.log.filter((e) => !have.has(logKey(e)));
+    liveRows = out.log; liveHour = out.hour;
+    if (add.length) data.log = add.concat(data.log);
+    renderLive(new Set(add.map(logKey)));
+    if (add.length) $("live-status").textContent = add.length >= out.log.length && out.log.length >= 20
+      ? "Новых переводов больше 20 — нажмите «Обновить», чтобы увидеть все."
+      : "Новых переводов: " + add.length;
+  } catch (e) {
+    if (e.status === 403) { signOut("Код больше не подходит — войдите снова."); return; }
+    $("app-status").textContent = e.message;
+  } finally { liveBusy = false; }
+}
+function setLive(on, remember) {
+  liveOn = on;
+  liveSeq++; // ответы прежних опросов больше не нужны
+  clearInterval(liveTimer); liveTimer = null;
+  $("live-toggle").setAttribute("aria-pressed", String(on));
+  if (on) { liveTimer = setInterval(pollLive, 20000); pollLive(); }
+  if (remember !== false) try { localStorage.setItem("inh-admin-live", on ? "1" : ""); } catch (e) {}
+  if (data) renderLive();
+}
+$("live-toggle").addEventListener("click", () => setLive(!liveOn));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && liveOn) pollLive(); }); // скрытая вкладка не опрашивает (pollLive сам пропускает)
+
+// доля переводов, нашедшихся целиком, по дням (из журнала)
+function renderQuality() {
+  const q = data.quality || [];
+  let tot = 0, full = 0;
+  const cols = q.map((d, i) => {
+    tot += d.total; full += d.full;
+    const pct = d.total ? Math.round((d.full / d.total) * 100) : 0;
+    const date = new Date(d.day + "T12:00:00Z");
+    return {
+      label: i === q.length - 1 ? "сег." : String(date.getUTCDate()), today: i === q.length - 1,
+      title: date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" }) + ": " + (d.total ? pct + "% (" + d.full + " из " + d.total + ")" : "нет переводов в журнале"),
+      parts: d.total ? [[pct < 50 ? "q low" : "q", Math.max(pct, 2)]] : [],
+    };
+  });
+  bars($("quality"), cols, 100);
+  $("quality-avg").textContent = tot ? "в среднем " + Math.round((full / tot) * 100) + "%" : "";
+}
+
+// тепловая карта: день недели × час (местное время смотрящего) по журналу
+const WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+function renderHeat() {
+  const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  let n = 0;
+  for (const e of data.log) {
+    const d = new Date(e.at);
+    if (isNaN(d)) continue;
+    grid[(d.getDay() + 6) % 7][d.getHours()]++; n++;
+  }
+  const max = Math.max(1, ...grid.flat());
+  const level = (c) => (!c ? "" : c / max > 0.75 ? "l4" : c / max > 0.5 ? "l3" : c / max > 0.25 ? "l2" : "l1");
+  const box = $("heatmap"); box.textContent = "";
+  box.append(el("span"));
+  for (let h = 0; h < 24; h++) box.append(el("span", "", h % 3 === 0 ? String(h) : ""));
+  const word = (c) => (c % 10 === 1 && c % 100 !== 11 ? "перевод" : c % 10 >= 2 && c % 10 <= 4 && (c % 100 < 10 || c % 100 >= 20) ? "перевода" : "переводов");
+  for (let w = 0; w < 7; w++) {
+    box.append(el("span", "wd", WD[w]));
+    for (let h = 0; h < 24; h++) {
+      const c = grid[w][h];
+      const cell = el("i", level(c));
+      cell.title = WD[w] + ", " + pad(h) + ":00–" + pad((h + 1) % 24) + ":00 — " + c + " " + word(c);
+      box.append(cell);
+    }
+  }
+  const lg = $("heat-legend"); lg.textContent = "";
+  lg.append("меньше");
+  for (const l of ["", "l1", "l2", "l3", "l4"]) { const i = el("i", l); lg.append(i); }
+  lg.append("больше");
+  $("heat-hint").textContent = "По последним " + fmt(n) + " переводам журнала, ваше местное время.";
+}
+
+// рекорды: по счётчикам по дням (log-stats, хранятся 4 месяца)
+const MILESTONES = [100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
+function renderRecords() {
+  const days = data.stats || {};
+  const keys = Object.keys(days).filter((k) => (days[k].total || 0) > 0).sort();
+  let best = null, total = 0;
+  for (const k of keys) { const t = days[k].total || 0; total += t; if (!best || t > best.n) best = { k, n: t }; }
+  const has = (k) => ((days[k] || {}).total || 0) > 0;
+  const shift = (k, n) => { const d = new Date(k + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return utcKey(d); };
+  // текущая серия — до сегодня или до вчера (сегодня ещё может начаться)
+  let cur = 0, k = utcKey(new Date());
+  if (!has(k)) k = shift(k, -1);
+  while (has(k)) { cur++; k = shift(k, -1); }
+  let longest = 0, run = 0, prev = null;
+  for (const d of keys) { run = prev && shift(prev, 1) === d ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
+  const dayWord = (n) => (n % 10 === 1 && n % 100 !== 11 ? "день" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "дня" : "дней");
+  const box = $("records"); box.textContent = "";
+  const tile = (b, span, title) => { const d = el("div"); d.append(el("b", "", b), el("span", "", span)); if (title) d.title = title; box.append(d); };
+  tile(best ? fmt(best.n) : "—", best ? "лучший день · " + new Date(best.k + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" }) : "лучший день");
+  tile(cur + " " + dayWord(cur), "серия сейчас", "Дней подряд с переводами, до сегодня или вчера");
+  tile(longest + " " + dayWord(longest), "самая длинная серия");
+  tile(fmt(total), "переводов за 4 месяца", "По счётчикам по дням: они хранятся 4 месяца, поэтому это не «за всё время»");
+  // следующая цель
+  const goal = $("goal"); goal.textContent = "";
+  const next = MILESTONES.find((m) => m > total) || total;
+  const prevM = [...MILESTONES].reverse().find((m) => m <= total) || 0;
+  const head = el("div", "chart-head");
+  head.append(el("span", "", "Следующая цель: " + fmt(next)), el("span", "legend", total >= next ? "" : "ещё " + fmt(next - total)));
+  const bar = el("div", "split"); const fill = el("i");
+  fill.style.width = Math.min(100, ((total - prevM) / Math.max(1, next - prevM)) * 100) + "%"; bar.append(fill);
+  bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", String(prevM)); bar.setAttribute("aria-valuemax", String(next)); bar.setAttribute("aria-valuenow", String(total));
+  goal.append(head, bar);
+  // перешли рубеж за последние 7 дней — маленький праздник
+  let week = 0;
+  for (let i = 0; i < 7; i++) week += (days[utcKey(new Date(Date.now() - i * 864e5))] || {}).total || 0;
+  // только пока окно счётчиков не заполнено: иначе старые дни выпадают, сумма проседает и «рубеж» мог бы засчитаться повторно
+  const oldest = Object.keys(days).sort()[0];
+  const windowFull = oldest && Date.parse(oldest + "T00:00:00Z") <= Date.now() - (120 - 8) * 864e5;
+  const crossed = week > 0 && !windowFull ? MILESTONES.filter((m) => total - week < m && m <= total).pop() : null;
+  if (crossed) goal.append(el("p", "cheer", "★ На этой неделе — " + fmt(crossed) + " переводов! Спасибо всем, кто пользуется."));
+}
+
+// состояние сервера
+function renderServer() {
+  const s = data.server || {};
+  const up = (sec) => { sec = Number(sec) || 0; const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? d + " д " + h + " ч" : h ? h + " ч " + m + " мин" : m + " мин"; };
+  const rows = [
+    ["Версия", s.version || "—"],
+    ["Работает", s.uptimeSec != null ? up(s.uptimeSec) : "—"],
+    ["Запущен", s.startedAt ? when(s.startedAt) : "—"],
+    ["Память", s.memMB != null ? fmt(s.memMB) + " МБ" : "—"],
+    ["Node.js", s.node || "—"],
+    ["Журнал ждёт записи", s.logPending != null ? fmt(s.logPending) : "—"],
+  ];
+  const box = $("server"); box.textContent = "";
+  for (const [k, v] of rows) { const d = el("div"); d.append(el("dt", "", k), el("dd", "", v)); box.append(d); }
+}
+
+// ---------- восстановление из копии ----------
+// Копия может быть больше лимита запроса локального сервера, поэтому шлётся частями (~150 КБ).
+// Сервер добавляет только то, чего нет, поэтому части и повторы безопасны.
+function restoreParts(b) {
+  const enc = new TextEncoder();
+  const LIMIT = 150000;
+  const blank = () => ({ kind: b.kind, version: b.version, corrections: [], reports: [], log: [], review: {}, logStats: { days: {} } });
+  const items = [];
+  for (const sec of ["corrections", "reports", "log"]) for (const x of Array.isArray(b[sec]) ? b[sec] : []) items.push([sec, x]);
+  for (const [k, v] of Object.entries(b.review && typeof b.review === "object" ? b.review : {})) items.push(["review", [k, v]]);
+  const days = b.logStats && b.logStats.days && typeof b.logStats.days === "object" ? b.logStats.days : {};
+  for (const [k, v] of Object.entries(days)) items.push(["logStats", [k, v]]);
+  const parts = [];
+  let cur = blank(), size = 0, count = 0;
+  for (const [sec, x] of items) {
+    const n = enc.encode(JSON.stringify(x)).length + 4;
+    if (count && size + n > LIMIT) { parts.push(cur); cur = blank(); size = 0; count = 0; }
+    if (sec === "review") cur.review[x[0]] = x[1];
+    else if (sec === "logStats") cur.logStats.days[x[0]] = x[1];
+    else cur[sec].push(x);
+    size += n; count++;
+  }
+  if (count || !parts.length) parts.push(cur);
+  return parts;
+}
+const RESTORE_NAMES = [["corrections", "Словарь сайта (слова и фразы)"], ["reports", "Жалобы"], ["review", "Решения проверки (/review)"], ["log", "Записи журнала"], ["logStats", "Дни в счётчиках"]];
+// added / skipped по разделам. В предпросмотре (dry) сервер ещё ничего не записал, поэтому каждой следующей части
+// сообщаем, сколько места уже заняли прежние (used), — итог совпадает с тем, что добавится на самом деле.
+async function restoreRun(parts, dry, onStep) {
+  const zero = () => ({ corrections: 0, reports: 0, review: 0, log: 0, logStats: 0 });
+  const added = zero(), skipped = zero();
+  for (let i = 0; i < parts.length; i++) {
+    if (onStep) onStep(i + 1, parts.length);
+    const out = await api({ op: "restore", dry, backup: parts[i], used: dry ? added : undefined });
+    for (const k in added) { added[k] += (out.added || {})[k] || 0; skipped[k] += (out.skipped || {})[k] || 0; }
+  }
+  return { added, skipped };
+}
+const SKIP_WHY = "не помещается в лимиты хранилища (словарь — 3000, жалобы — 2000, журнал — 3000 записей, счётчики — 4 месяца) или запись неверная";
+$("restore-file").addEventListener("change", async (ev) => {
+  const input = ev.target;
+  const file = input.files && input.files[0];
+  input.value = "";
+  const box = $("restore-box"); box.textContent = "";
+  if (!file) return;
+  const panel = el("div", "restore");
+  box.append(panel);
+  const say = (t) => { panel.textContent = ""; panel.append(el("p", "note", t)); };
+  if (file.size > 25 * 1048576) { say("Файл слишком большой для копии переводчика."); return; }
+  let b;
+  try { b = JSON.parse(await file.text()); } catch (e) { say("Не получилось прочитать файл: это не JSON."); return; }
+  if (!b || b.kind !== "ingush-translator-backup") { say("Это не файл резервной копии переводчика (нужен файл, скачанный кнопкой «Копия»)."); return; }
+  if (b.version !== 1) { say("Неизвестная версия копии (" + String(b.version).slice(0, 20) + "): эта админка умеет только версию 1."); return; }
+  const parts = restoreParts(b);
+  say("Проверяю, чего из копии сейчас нет…");
+  let plan;
+  try { plan = await restoreRun(parts, true, (i, n) => n > 1 && say("Проверяю, чего из копии сейчас нет… " + i + "/" + n)); }
+  catch (e) { say(e.message); return; }
+  panel.textContent = "";
+  const count = (o) => Object.values(o).reduce((a, x) => a + x, 0);
+  const total = count(plan.added), skipped = count(plan.skipped);
+  panel.append(el("b", "", "Копия от " + (b.at ? new Date(b.at).toLocaleString("ru-RU") : "неизвестной даты")));
+  const list = (o) => { const ul = el("ul"); for (const [k, name] of RESTORE_NAMES) if (o[k]) ul.append(el("li", "", name + ": " + fmt(o[k]))); return ul; };
+  if (total) { panel.append(el("p", "note", "Будет добавлено (то, что уже есть, не меняется):"), list(plan.added)); }
+  else panel.append(el("p", "note", skipped ? "Добавить нечего: всё остальное из копии уже есть." : "Всё из этой копии уже есть — добавлять нечего."));
+  if (skipped) panel.append(el("p", "note", "Не будет добавлено — " + SKIP_WHY + ":"), list(plan.skipped));
+  if (!total) { panel.append(button("Закрыть", "", () => (box.textContent = ""))); return; }
+  const act = el("div", "row-actions");
+  const go = button("Восстановить", "ok", async () => {
+    go.disabled = true; cancel.disabled = true;
+    try {
+      const done = await restoreRun(parts, false, (i, n) => (go.textContent = n > 1 ? "Восстанавливаю… " + i + "/" + n : "Восстанавливаю…"));
+      box.textContent = "";
+      const sk = count(done.skipped);
+      toast("Восстановлено записей: " + fmt(count(done.added)) + (sk ? ", пропущено: " + fmt(sk) : ""));
+      await load();
+    } catch (e) { go.disabled = false; cancel.disabled = false; go.textContent = "Восстановить"; $("app-status").textContent = e.message; }
+  });
+  const cancel = button("Отмена", "", () => (box.textContent = ""));
+  act.append(go, cancel);
+  panel.append(act);
+});
+
+// ---------- противоречия в словаре ----------
+function renderConflicts() {
+  const box = $("conflicts");
+  const groups = (data.conflicts || []).filter((g) => g.entries.length > 1);
+  box.hidden = tab !== "dict" || !groups.length;
+  box.textContent = "";
+  if (box.hidden) return;
+  box.append(el("h2", "", "Противоречия в словаре: " + groups.length));
+  box.append(el("p", "hint", "Один и тот же текст сохранён с разными переводами. Оставьте верный, лишнее удалите."));
+  for (const g of groups) {
+    const grp = el("div", "grp");
+    const title = el("b"); title.append(chip(dirName(g)), " «" + g.text + "»");
+    grp.append(title);
+    for (const e of g.entries) {
+      const row = el("div", "opt");
+      const t = el("div", "tr", e.translation);
+      t.append(el("small", "", "«" + e.text + "»" + (e.at ? " · " + when(e.at) : "")));
+      // одинаковый id у двух записей (старые данные): удаление по id убрало бы обе — не предлагаем
+      const twin = data.dict.filter((d) => d.id === e.id).length > 1;
+      let sure = false, timer = null;
+      const del = button("Удалить", "danger", async () => {
+        if (twin) return;
+        if (!sure) { sure = true; del.textContent = "Точно?"; del.classList.add("sure"); timer = setTimeout(() => { sure = false; del.textContent = "Удалить"; del.classList.remove("sure"); }, 4000); return; }
+        clearTimeout(timer); del.disabled = true;
+        try {
+          await api({ op: "dict-delete", id: e.id });
+          data.dict = data.dict.filter((d) => d.id !== e.id);
+          dropFromConflicts(e.id);
+          renderStats(); renderList(); toast("Удалено из словаря");
+        } catch (ex) { $("app-status").textContent = ex.message; del.disabled = false; }
+      });
+      if (twin) { del.disabled = true; del.title = "У этой записи тот же ключ, что у соседней: удаление убрало бы обе"; }
+      row.append(t, del);
+      grp.append(row);
+    }
+    box.append(grp);
+  }
+}
+function dropFromConflicts(id) {
+  const n = (s) => norm(s).replace(/[«»"“”„.,!?;:()…—–-]+/g, " ").replace(/\s+/g, " ").trim();
+  data.conflicts = (data.conflicts || []).map((g) => ({ ...g, entries: g.entries.filter((e) => e.id !== id) }))
+    .filter((g) => new Set(g.entries.map((e) => n(e.translation))).size > 1);
+}
+
+// ---------- очистка ----------
+const CLEAR = [
+  ["log", "Очистить журнал переводов", () => data.log.length],
+  ["reports-handled", "Удалить обработанные жалобы", () => data.reports.filter((r) => r.handled).length],
+  ["reports", "Удалить все жалобы", () => data.reports.length],
+  ["stats", "Сбросить графики и счётчики", () => Object.keys(data.stats || {}).length],
+];
+const CLEAR_NAME = { log: "журнал переводов", "reports-handled": "обработанные жалобы", reports: "все жалобы", stats: "графики и счётчики" };
+function renderClear() {
+  const box = $("clear-actions"); box.textContent = "";
+  for (const [what, label, count] of CLEAR) {
+    const n = count();
+    let sure = false, t = null;
+    const b = button(label + (what === "stats" ? "" : " (" + fmt(n) + ")"), "danger", async () => {
+      if (!sure) { sure = true; b.textContent = "Точно? Нажмите ещё раз"; b.classList.add("sure"); t = setTimeout(() => { sure = false; renderClear(); }, 5000); return; }
+      clearTimeout(t); b.disabled = true; b.textContent = "Сохраняю копию…";
+      try {
+        const copy = await api({ op: "backup" });
+        download("ingush-backup-" + dayKey(new Date()) + "-before-clear.json", JSON.stringify(copy, null, 1), "application/json");
+        const out = await api({ op: "clear", what });
+        toast("Очищено: " + CLEAR_NAME[what] + ". Копия скачана.");
+        await load();
+      } catch (e) { $("app-status").textContent = e.message; renderClear(); }
+    });
+    b.disabled = !n;
+    box.append(b);
+  }
+  const undo = $("undo-row"); undo.textContent = "";
+  undo.hidden = !data.trash;
+  if (data.trash) {
+    undo.append("Последняя очистка: " + (CLEAR_NAME[data.trash.what] || data.trash.what) + ", " + when(data.trash.at) + ". ");
+    const u = button("Вернуть", "", async () => {
+      u.disabled = true;
+      try { await api({ op: "undo-clear" }); toast("Вернул: " + (CLEAR_NAME[data.trash.what] || "")); await load(); }
+      catch (e) { $("app-status").textContent = e.message; u.disabled = false; }
+    });
+    u.style.minHeight = "34px"; u.style.padding = "4px 10px"; u.style.fontSize = "13px";
+    undo.append(u);
+  }
+}
+
+// ---------- форма правки ----------
+// { source, target, text, translation, lockText, id?, reportId?, onSave(v), onCancel() }
+function editor(o) {
+  const box = el("form", "editor");
+  const err = el("p", "err");
+  let dirSel = null;
+  if (!o.lockText) {
+    dirSel = el("select");
+    dirSel.setAttribute("aria-label", "Направление");
+    for (const [v, t] of [["ru>inh", "рус → инг"], ["inh>ru", "инг → рус"]]) { const op = el("option", "", t); op.value = v; dirSel.append(op); }
+    dirSel.value = (o.source === "inh" ? "inh>ru" : "ru>inh");
+  }
+  const tLabel = el("label", "", "");
+  const tIn = el("textarea"); tIn.value = o.text || ""; tIn.rows = 2; tIn.readOnly = !!o.lockText; tIn.required = true;
+  const trLabel = el("label", "", "");
+  const trIn = el("textarea"); trIn.value = o.translation || ""; trIn.rows = 2; trIn.required = true;
+  const isInh = (which) => { const [s, t] = (dirSel ? dirSel.value : o.source + ">" + o.target).split(">"); return (which === "text" ? s : t) === "inh"; };
+  const pal = (ta) => button("Ӏ", "pal", () => { const a = ta.selectionStart, b = ta.selectionEnd; ta.setRangeText("Ӏ", a, b, "end"); ta.focus(); });
+  const labels = () => {
+    const [s, t] = (dirSel ? dirSel.value : o.source + ">" + o.target).split(">");
+    tLabel.firstChild.textContent = "Текст (" + (LANG[s] || s) + ")";
+    trLabel.firstChild.textContent = "Правильный перевод (" + (LANG[t] || t) + ")";
+    palT.hidden = !isInh("text") || !!o.lockText; palTr.hidden = !isInh("tr");
+  };
+  tLabel.textContent = " "; trLabel.textContent = " ";
+  const palT = pal(tIn), palTr = pal(trIn);
+  const rowT = el("div", "with-pal"); rowT.append(tIn, palT); tLabel.append(rowT);
+  const rowTr = el("div", "with-pal"); rowTr.append(trIn, palTr); trLabel.append(rowTr);
+  const two = el("div", "two"); two.append(tLabel, trLabel);
+  if (dirSel) { dirSel.addEventListener("change", labels); box.append(dirSel); }
+  box.append(two);
+  box.append(el("p", "note", "Сохранится в словарь сайта: на этот текст сайт будет отвечать вашим переводом. Пишите только то, в чём уверены."));
+  const save = button("Сохранить", "ok"); save.type = "submit";
+  const cancel = button("Отмена", "", () => o.onCancel && o.onCancel());
+  const act = el("div", "row-actions"); act.append(save, cancel);
+  box.append(act, err);
+  labels();
+  box.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const [source, target] = (dirSel ? dirSel.value : o.source + ">" + o.target).split(">");
+    const v = { source, target, text: tIn.value.trim(), translation: trIn.value.trim(), id: o.id, reportId: o.reportId };
+    if (!v.text || !v.translation) { err.textContent = "Нужны и текст, и перевод."; return; }
+    save.disabled = true; err.textContent = "";
+    try { await o.onSave(v); } catch (ex) { err.textContent = ex.message; save.disabled = false; }
+  });
+  setTimeout(() => (o.lockText ? trIn : tIn).focus(), 0);
+  return box;
+}
+
+// сохранить в словарь сайта; обновляет data.dict и, если это жалоба, саму жалобу
+async function saveEntry(v) {
+  const out = await api({ op: v.id ? "dict-save" : "fix", ...v });
+  if (v.id) data.dict = data.dict.filter((d) => d.id !== v.id);
+  data.dict = data.dict.filter((d) => d.id !== out.entry.id);
+  data.dict.unshift({ ...out.entry, at: new Date().toISOString() });
+  if (out.report) { const r = data.reports.find((x) => x.id === out.report.id); if (r) Object.assign(r, out.report); }
+  renderStats();
+  toast("Сохранено в словарь: «" + out.entry.text.slice(0, 40) + "»");
+  return out;
+}
+
+// ---------- вкладки ----------
+const TABS = ["overview", "reports", "log", "dict"];
+function setTab(t) {
+  tab = t; limit = PAGE;
+  for (const x of TABS) $("tab-" + x).setAttribute("aria-selected", String(t === x));
+  $("overview").hidden = t !== "overview";
+  $("lists").hidden = t === "overview";
+  $("state").hidden = t !== "reports";
+  $("how").hidden = t !== "log";
+  $("period").hidden = t === "dict";
+  $("add").hidden = t !== "dict";
+  $("csv").hidden = false;
+  $("to-claude").hidden = t !== "reports";
+  $("add-slot").textContent = "";
+  $("q").placeholder = t === "dict" ? "Поиск по словарю" : "Поиск по тексту и переводу";
+  renderList();
+}
+for (const x of TABS) $("tab-" + x).addEventListener("click", () => setTab(x));
+for (const id of ["dir", "period", "state", "how"]) $(id).addEventListener("change", () => { limit = PAGE; renderList(); });
+let qTimer = null;
+$("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => { limit = PAGE; renderList(); }, 150); });
+$("more").addEventListener("click", () => { limit += PAGE; renderList(); });
+$("add").addEventListener("click", () => {
+  const slot = $("add-slot");
+  if (slot.firstChild) { slot.textContent = ""; return; }
+  slot.append(editor({ source: "ru", target: "inh", text: "", translation: "",
+    onSave: async (v) => { await saveEntry(v); slot.textContent = ""; renderList(); }, onCancel: () => (slot.textContent = "") }));
+});
+
+const norm = (s) => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[1lI|]/g, "ӏ");
+function rowsOf() { return tab === "reports" ? data.reports : tab === "dict" ? data.dict : data.log; }
+function filtered() {
+  if (!data) return [];
+  const q = norm($("q").value.trim());
+  const dir = $("dir").value;
+  const days = tab === "dict" ? 0 : Number($("period").value) || 0;
+  return rowsOf().filter((r) => {
+    if (dir && r.source + ">" + r.target !== dir) return false;
+    if (days && !inDays(r.at, days)) return false;
+    if (tab === "reports") {
+      const st = $("state").value;
+      if (st === "new" && r.handled) return false;
+      if (st === "done" && !r.handled) return false;
+    } else if (tab === "log") {
+      const how = $("how").value;
+      if (how && (r.how || "none") !== how) return false;
+    }
+    if (q && !norm(r.text + " " + r.translation).includes(q)) return false;
+    return true;
+  });
+}
+
+// подсветка найденного: только текстовые узлы, чужой текст никогда не становится разметкой
+function highlight(node, text) {
+  const q = norm($("q").value.trim());
+  const s = String(text || "");
+  if (!q) { node.textContent = s; return; }
+  const low = norm(s);
+  let i = 0, at;
+  while ((at = low.indexOf(q, i)) !== -1) {
+    node.append(document.createTextNode(s.slice(i, at)));
+    node.append(el("mark", "", s.slice(at, at + q.length)));
+    i = at + q.length;
+  }
+  node.append(document.createTextNode(s.slice(i)));
+}
+
+const HOW = { none: ["без перевода", "warn"], chunks: ["по словам", "warn"], rules: ["правила", ""], base: ["из базы", ""], verified: ["проверено", ""], ai: ["ИИ", "grey"] };
+function chip(text, cls) { return el("span", "chip" + (cls ? " " + cls : ""), text); }
+
+function pairBlock(r, outLabel) {
+  const pair = el("div", "pair");
+  const left = el("div");
+  const lx = el("div", "txt"); highlight(lx, r.text);
+  left.append(el("div", "tag", "Текст (" + (LANG[r.source] || r.source) + ")"), lx);
+  const right = el("div");
+  const rx = el("div", "txt out");
+  if (r.translation) highlight(rx, r.translation); else { rx.classList.add("none"); rx.textContent = "— перевода не нашлось —"; }
+  right.append(el("div", "tag", (outLabel || "Перевод") + " (" + (LANG[r.target] || r.target) + ")"), rx);
+  pair.append(left, right);
+  return pair;
+}
+
+function copyBtn(r) {
+  const b = button("Копировать", "", async () => {
+    try { await navigator.clipboard.writeText(r.text + "\n" + (r.translation || "")); b.textContent = "Скопировано"; } catch (e) { b.textContent = "Не вышло"; }
+    setTimeout(() => (b.textContent = "Копировать"), 1500);
+  });
+  return b;
+}
+function meta(r, extra) {
+  const m = el("div", "meta");
+  m.append(chip(dirName(r)));
+  for (const x of extra || []) m.append(x);
+  if (r.at) { const t = el("span", "", when(r.at)); t.title = new Date(r.at).toLocaleString("ru-RU"); m.append(t); }
+  return m;
+}
+function toggleEditor(item, opts) {
+  const old = item.querySelector(".editor");
+  if (old) { old.remove(); return; }
+  item.append(editor({ ...opts, onCancel: () => { const e = item.querySelector(".editor"); if (e) e.remove(); } }));
+}
+
+function reportItem(r) {
+  const item = el("article", "item " + (r.handled ? "done" : "new"));
+  const extra = [r.handled ? chip("обработано", "grey") : chip("новая", "warn")];
+  if (r.handled && r.handledAt) extra.push(el("span", "", "· отмечено " + when(r.handledAt)));
+  item.append(meta(r, extra), pairBlock(r, "Перевод сайта"));
+  if (r.fixed) item.append(el("p", "fixed", "✓ Исправлено на: " + r.fixed));
+  const actions = el("div", "row-actions");
+  const fix = button("Исправить перевод", "", () => toggleEditor(item, { source: r.source, target: r.target, text: r.text, translation: r.fixed || "", lockText: true, reportId: r.id,
+    onSave: async (v) => { await saveEntry(v); renderList(); } }));
+  const mark = button(r.handled ? "Вернуть в новые" : "Обработано ✓", r.handled ? "" : "ok", async () => {
+    mark.disabled = true;
+    try {
+      const out = await api({ op: "report", id: r.id, handled: !r.handled });
+      r.handled = out.handled; r.handledAt = out.handledAt || undefined;
+      renderStats(); renderList();
+    } catch (e) { $("app-status").textContent = e.message; mark.disabled = false; }
+  });
+  actions.append(fix, mark, copyBtn(r));
+  item.append(actions);
+  return item;
+}
+
+function logItem(r) {
+  const item = el("article", "item");
+  const how = HOW[r.how || "none"] || [r.how, "grey"];
+  const c = chip(how[0], how[1]); if (r.label) c.title = r.label;
+  item.append(meta(r, [c]), pairBlock(r));
+  const actions = el("div", "row-actions");
+  actions.append(button(r.translation && r.how !== "chunks" ? "Исправить" : "Добавить перевод", "", () => toggleEditor(item, { source: r.source, target: r.target, text: r.text, translation: "", lockText: true,
+    onSave: async (v) => { await saveEntry(v); const e = item.querySelector(".editor"); if (e) e.remove(); } })));
+  item.append(actions);
+  return item;
+}
+
+function dictItem(r) {
+  const item = el("article", "item");
+  item.append(meta(r), pairBlock(r));
+  const actions = el("div", "row-actions");
+  const edit = button("Изменить", "", () => toggleEditor(item, { source: r.source, target: r.target, text: r.text, translation: r.translation, id: r.id,
+    onSave: async (v) => { await saveEntry(v); renderList(); } }));
+  let sure = false, t = null;
+  const del = button("Удалить", "danger", async () => {
+    if (!sure) { sure = true; del.textContent = "Точно удалить?"; del.classList.add("sure"); t = setTimeout(() => { sure = false; del.textContent = "Удалить"; del.classList.remove("sure"); }, 4000); return; }
+    clearTimeout(t); del.disabled = true;
+    try {
+      await api({ op: "dict-delete", id: r.id });
+      data.dict = data.dict.filter((d) => d.id !== r.id);
+      dropFromConflicts(r.id);
+      renderStats(); renderList(); toast("Удалено из словаря");
+    } catch (e) { $("app-status").textContent = e.message; del.disabled = false; }
+  });
+  actions.append(edit, del, copyBtn(r));
+  item.append(actions);
+  return item;
+}
+
+function renderList() {
+  if (!data) return;
+  renderConflicts();
+  if (tab === "overview") return;
+  const rows = filtered();
+  const box = $("list");
+  box.textContent = "";
+  if (!rows.length) {
+    const all = rowsOf().length;
+    box.append(el("div", "empty", all ? "Ничего не подходит под фильтры."
+      : tab === "reports" ? "Жалоб пока нет. Они приходят с кнопки «Неправильный перевод?» под переводом."
+      : tab === "dict" ? "Словарь сайта пока пуст. Добавьте слово кнопкой выше или исправьте перевод из жалобы."
+      : "Журнал пока пуст: здесь появятся переводы, сделанные после запуска админки."));
+  }
+  const make = tab === "reports" ? reportItem : tab === "dict" ? dictItem : logItem;
+  for (const r of rows.slice(0, limit)) box.append(make(r));
+  $("more").hidden = rows.length <= limit;
+  $("more").textContent = "Показать ещё (" + fmt(rows.length - limit) + ")";
+  $("shown").textContent = "Показано " + fmt(Math.min(limit, rows.length)) + " из " + fmt(rows.length);
+}
+
+// ---------- жалобы → Claude ----------
+// Сайт сам ИИ не вызывает: кнопка собирает жалобы (те, что сейчас в списке) в готовое сообщение,
+// копирует его и открывает claude.ai — остаётся вставить (⌘V / долгое нажатие → Вставить) и отправить.
+function claudePrompt(rows) {
+  const lines = rows.map((r, i) => (i + 1) + ". [" + dirName(r) + "] «" + r.text + "» → сайт перевёл: «" + (r.translation || "— перевода не нашлось —") + "»" + (r.fixed ? " (уже исправлено на «" + r.fixed + "»)" : ""));
+  return [
+    "Это жалобы «Неправильный перевод?» с моего ингушско-русского переводчика (репозиторий uwais310/ingush-translator, сайт без ИИ: база data/phrases.json, правила lib/rules/, перевод по словам lib/rules/chunks.js).",
+    "",
+    "Для каждой жалобы:",
+    "1) почему так получилось (нет слова в базе, ошибка правила, не та форма, разбор по словам и т.п.);",
+    "2) как исправить в коде или источниках, чтобы такие случаи переводились правильно, а не только эта фраза;",
+    "3) что нужно спросить у носителя языка (моего отца), если правильной ингушской формы нет в источниках.",
+    "",
+    "Важно: не придумывай ингушские слова и формы. Каждое ингушское слово — только из глоссария проекта, PaydaDosh или от носителя языка; если не уверен — так и напиши и вынеси в вопросы носителю.",
+    "",
+    "Жалобы (" + rows.length + "):",
+    ...lines,
+  ].join("\n");
+}
+$("to-claude").addEventListener("click", async () => {
+  const rows = filtered();
+  if (!rows.length) { toast("В списке нет жалоб: поменяйте фильтр"); return; }
+  const text = claudePrompt(rows.slice(0, 200));
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
+  if (!copied) download("zhaloby-dlya-claude-" + dayKey(new Date()) + ".txt", text, "text/plain");
+  window.open("https://claude.ai/new", "_blank", "noopener");
+  toast(copied ? "Скопировано " + rows.length + " жалоб: вставьте в Claude" : "Файл с жалобами скачан: приложите его в Claude");
+});
+
+// ---------- CSV ----------
+$("csv").addEventListener("click", () => {
+  const rows = filtered();
+  const cols = tab === "reports" ? ["at", "source", "target", "text", "translation", "handled", "fixed"] : tab === "dict" ? ["source", "target", "text", "translation", "at"] : ["at", "source", "target", "how", "text", "translation"];
+  const esc = (v) => { const s = v == null ? "" : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = "﻿" + [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  download({ reports: "zhaloby-", dict: "slovar-", log: "perevody-" }[tab] + dayKey(new Date()) + ".csv", csv, "text/csv");
+});
+
+// код помнится до закрытия вкладки
+const saved = store(true);
+if (saved) { code = saved; $("code").value = saved; load().catch(() => { store(false, ""); code = ""; }); }
+</script>
+</body>
+</html>
