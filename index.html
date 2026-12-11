@@ -1039,6 +1039,15 @@ function fixPalochka(s) {
   if (!s) return s;
   return s.replace(/ӏ/g, "Ӏ").replace(PAL_RE, (m, a) => (a ? a + "Ӏ" : "Ӏ"));
 }
+// Текст с фото: модель Tesseract «rus» читает Ӏ как 1, !, \\, Т или П, «гӀ» как «гп1», «цӀ» как «щӀ» — чиним только для ингушского
+function fixOcrPalochka(s) {
+  if (!s) return s;
+  s = s.replace(/([\u0400-\u04FF])!1/g, "$1Ӏ")
+    .replace(/([\u0400-\u04FF])[!\\]+(?=[\u0400-\u04FF])/g, "$1Ӏ")
+    .replace(/([\u0400-\u04FF])!(?=[ \t]+[а-яё])/g, "$1Ӏ")
+    .replace(/([а-яё])[ТП](?=[а-яё])/g, "$1Ӏ");
+  return fixPalochka(s).replace(/([гкхтцчдзб])пӀ/g, "$1Ӏ").replace(/щӀ/g, "цӀ").replace(/ЩӀ/g, "ЦӀ");
+}
 function keepFocus(b) { for (const ev of ["pointerdown", "mousedown"]) b.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); }
 function insertAt(t, ch) { t.setRangeText(ch, t.selectionStart, t.selectionEnd, "end"); t.focus(); }
 
@@ -1824,7 +1833,7 @@ $("photo-file").addEventListener("change", async (e) => {
     const T = await loadTesseract();
     const r = await T.recognize(f, "rus");
     let text = String((r && r.data && r.data.text) || "").replace(/-\n(?=\S)/g, "").replace(/[ \t]*\n[ \t]*/g, "\n").replace(/([^.!?…\n])\n(?=[^\n])/g, "$1 ").trim();
-    if (els.src.value === "inh") text = fixPalochka(text);
+    if (els.src.value === "inh") text = fixOcrPalochka(text);
     if (!text) { setStatus("На фото не нашлось текста. Снимите страницу ровнее и при хорошем свете.", "error"); return; }
     els.input.value = text.slice(0, MAX);
     els.input.dispatchEvent(new Event("input"));
